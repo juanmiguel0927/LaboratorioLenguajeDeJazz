@@ -700,23 +700,24 @@ async function toggleGuidedApproachFullCycle() {
     }
 }
 
+let mobileScoreFullscreen = false;
+
+function setMobileScoreFullscreen(enabled) {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    mobileScoreFullscreen = Boolean(enabled && isMobile);
+    document.body.classList.toggle('mobile-score-fullscreen', mobileScoreFullscreen);
+    const exitBtn = document.getElementById('mobile-dock-exit-fs');
+    if (exitBtn) exitBtn.classList.toggle('hidden', !mobileScoreFullscreen);
+    if (mobileScoreFullscreen) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    syncMobilePlayDock();
+}
+
 function scrollToActiveScoreOnMobile() {
     if (typeof window === 'undefined' || window.innerWidth >= 768) return;
-    const candidates = [
-        '#chord-scales-view:not(.hidden) #chord-scale-card',
-        '#chord-tones-view:not(.hidden) #chord-tones-card',
-        '#practice-lab-view:not(.hidden) #approach-card-container',
-        '#bebop-view:not(.hidden) #bebop-leadsheet-box',
-        '#repertoire-view:not(.hidden) #rep-lead-sheet-container',
-        '#ear-trainer-view:not(.hidden) #ear-trainer-notation-panel'
-    ];
-    for (const sel of candidates) {
-        const el = document.querySelector(sel);
-        if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            break;
-        }
-    }
+    // Automatically enter Mobile Fullscreen Score Mode on Play so the score fills 100% of the screen with essential controls!
+    setMobileScoreFullscreen(true);
 }
 
 function syncMobilePlayDock() {
@@ -1346,7 +1347,13 @@ function setupGuidedModeControls() {
     document.getElementById('mobile-dock-next')?.addEventListener('click', () => {
         if (guidedActive) advanceGuidedMicroStep();
     });
+    document.getElementById('mobile-dock-exit-fs')?.addEventListener('click', () => {
+        setMobileScoreFullscreen(false);
+    });
     if (typeof window !== 'undefined') {
-        window.addEventListener('resize', syncMobilePlayDock);
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 768 && mobileScoreFullscreen) setMobileScoreFullscreen(false);
+            syncMobilePlayDock();
+        });
     }
 }

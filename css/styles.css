@@ -1314,3 +1314,43 @@ html[data-theme="dark"] .note-role-altered {
         padding-bottom: 4.5rem;
     }
 }
+
+/* --- True Mobile Fullscreen Score Mode (active automatically on Play in mobile <768px!) --- */
+@media (max-width: 767px) {
+    /* Ultra-compact header on mobile even outside fullscreen */
+    header h1 {
+        font-size: 1.35rem !important;
+        line-height: 1.2 !important;
+    }
+
+    body.mobile-score-fullscreen header,
+    body.mobile-score-fullscreen #guided-session-bar,
+    body.mobile-score-fullscreen #audio-status,
+    body.mobile-score-fullscreen nav,
+    body.mobile-score-fullscreen #control-panel-tour,
+    body.mobile-score-fullscreen #approaches-top-tour,
+    body.mobile-score-fullscreen footer,
+    body.mobile-score-fullscreen .free-only-selector,
+    body.mobile-score-fullscreen #rep-bar-preview-card {
+        display: none !important;
+    }
+
+    body.mobile-score-fullscreen .app-shell {
+        padding: 0.35rem 0.4rem 4.75rem 0.4rem !important;
+        max-width: 100vw !important;
+        min-height: 100dvh;
+    }
+
+    body.mobile-score-fullscreen .theme-panel {
+        border-radius: 0.65rem;
+        padding: 0.6rem !important;
+    }
+
+    body.mobile-score-fullscreen .notation-panel {
+        padding: 0.35rem !important;
+    }
+
+    body.mobile-score-fullscreen .lead-sheet-system {
+        min-width: 100% !important;
+    }
+}

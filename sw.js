@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jazz-lab-v7';
+const CACHE_NAME = 'jazz-lab-v12';
 const LOCAL_ASSETS = [
     './',
     './index.html',
@@ -10,8 +10,10 @@ const LOCAL_ASSETS = [
     './js/notation.js',
     './js/audio.js',
     './js/backingTrack.js',
+    './js/midiExport.js',
     './js/languageTools.js',
     './js/repertoireData.js',
+    './js/bebop.js',
     './js/repertoire.js',
     './js/analytics.js',
     './js/guidedMode.js',
@@ -36,20 +38,18 @@ self.addEventListener('activate', event => {
     self.clients.claim();
 });
 
+// Network-First with Cache Fallback so updates on GitHub Pages appear immediately on mobile!
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
     event.respondWith(
-        caches.match(event.request).then(cached => {
-            if (cached) return cached;
-            return fetch(event.request)
-                .then(response => {
-                    if (response && response.status === 200) {
-                        const clone = response.clone();
-                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-                    }
-                    return response;
-                })
-                .catch(() => cached);
-        })
+        fetch(event.request)
+            .then(response => {
+                if (response && response.status === 200 && response.type === 'basic') {
+                    const clone = response.clone();
+                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+                }
+                return response;
+            })
+            .catch(() => caches.match(event.request))
     );
 });

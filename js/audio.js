@@ -18,9 +18,20 @@ function getDryBus() {
     return dryBus;
 }
 
+function isMobileAudioDevice() {
+    if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.innerWidth < 768;
+}
+
 function getMasterBus() {
     if (masterBus) return masterBus;
     const limiter = new Tone.Limiter(-1).toDestination();
+    // On mobile devices, bypass heavy convolution Reverb & Compressor to eliminate audio latency & crackle!
+    if (isMobileAudioDevice()) {
+        const eq = new Tone.EQ3({ low: -1, mid: 0, high: 1.5, lowFrequency: 180, highFrequency: 4500 }).connect(limiter);
+        masterBus = eq;
+        return masterBus;
+    }
     const comp = new Tone.Compressor({ threshold: -16, ratio: 2.2, attack: 0.015, release: 0.2 }).connect(limiter);
     const eq = new Tone.EQ3({ low: -1.5, mid: 0, high: 1.5, lowFrequency: 180, highFrequency: 4500 }).connect(comp);
     const reverb = new Tone.Reverb({ decay: 1.3, preDelay: 0.015, wet: 0.12 }).connect(eq);
@@ -100,14 +111,24 @@ function initAudio() {
         if (isAudioReady) return;
         isAudioReady = true;
 
+        // Low-latency real-time scheduling (critical for mobile Chrome / Android!)
+        try {
+            if (Tone.context) {
+                Tone.context.lookAhead = isMobileAudioDevice() ? 0.02 : 0.03;
+                Tone.context.updateInterval = 0.02;
+            }
+        } catch (_) { /* ignore */ }
+
         const bus = getMasterBus();
 
         // Load real studio-sampled Salamander Acoustic Grand Piano
         initSalamanderPiano(bus);
 
-        // Warm Lead Synth chain with subtle Stereo Chorus for vintage Rhodes / Vibraphone / Sax warmth
-        const leadChorus = new Tone.Chorus({ frequency: 2.2, delayTime: 2.8, depth: 0.25, wet: 0.22 }).connect(bus).start();
-        const leadFilter = new Tone.Filter({ frequency: 2600, type: 'lowpass', Q: 0.8 }).connect(leadChorus);
+        // Clean Low-Latency Lead Synth chain (bypasses Chorus on mobile for zero-lag response!)
+        const leadDest = isMobileAudioDevice()
+            ? bus
+            : new Tone.Chorus({ frequency: 2.2, delayTime: 2.8, depth: 0.25, wet: 0.22 }).connect(bus).start();
+        const leadFilter = new Tone.Filter({ frequency: 2600, type: 'lowpass', Q: 0.8 }).connect(leadDest);
         const synthOpts = {
             volume: -6,
             oscillator: { type: 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
