@@ -1,0 +1,480 @@
+// --- AUDIO ENGINE, METRONOME & SYNCED PLAYBACK ---
+
+let synth, chordSynth, bassSynth, bassSubSynth, pianoSampler, metroAccent, metroClick, metroVolumeNode, metronomeSequence, progressionLoop;
+let pianoSamplerLoaded = false;
+let masterBus = null;
+let dryBus = null;
+let isAudioReady = false;
+let isPlaying = false;
+let isPlayingAll = false;
+let forceStopPlayAll = false;
+
+function getDryBus() {
+    if (dryBus) return dryBus;
+    const limiter = new Tone.Limiter(-1).toDestination();
+    const hp = new Tone.Filter({ frequency: 52, type: 'highpass', rolloff: -24 }).connect(limiter);
+    const eq = new Tone.EQ3({ low: 1.5, mid: -2.5, high: -5, lowFrequency: 120, highFrequency: 1600 }).connect(hp);
+    dryBus = eq;
+    return dryBus;
+}
+
+function getMasterBus() {
+    if (masterBus) return masterBus;
+    const limiter = new Tone.Limiter(-1).toDestination();
+    const comp = new Tone.Compressor({ threshold: -16, ratio: 2.2, attack: 0.015, release: 0.2 }).connect(limiter);
+    const eq = new Tone.EQ3({ low: -1.5, mid: 0, high: 1.5, lowFrequency: 180, highFrequency: 4500 }).connect(comp);
+    const reverb = new Tone.Reverb({ decay: 1.3, preDelay: 0.015, wet: 0.12 }).connect(eq);
+    masterBus = reverb;
+    return masterBus;
+}
+
+function getDeepBassNote(rootNote) {
+    // Deep contrabass range: E1 (28) – D#2 (39)
+    let midi = getMidiFromNoteName(`${rootNote}2`);
+    if (midi >= 41) midi -= 12;
+    return getNoteWithOctave(midi, []);
+}
+
+function initSalamanderPiano(bus) {
+    try {
+        pianoSampler = new Tone.Sampler({
+            urls: {
+                A1: 'A1.mp3',
+                C2: 'C2.mp3',
+                'D#2': 'Ds2.mp3',
+                'F#2': 'Fs2.mp3',
+                A2: 'A2.mp3',
+                C3: 'C3.mp3',
+                'D#3': 'Ds3.mp3',
+                'F#3': 'Fs3.mp3',
+                A3: 'A3.mp3',
+                C4: 'C4.mp3',
+                'D#4': 'Ds4.mp3',
+                'F#4': 'Fs4.mp3',
+                A4: 'A4.mp3',
+                C5: 'C5.mp3',
+                'D#5': 'Ds5.mp3',
+                'F#5': 'Fs5.mp3',
+                A5: 'A5.mp3',
+                C6: 'C6.mp3'
+            },
+            release: 1.2,
+            volume: -3,
+            baseUrl: 'https://tonejs.github.io/audio/salamander/',
+            onload: () => {
+                pianoSamplerLoaded = true;
+            }
+        }).connect(bus);
+    } catch (_) {
+        pianoSamplerLoaded = false;
+    }
+}
+
+/**
+ * Plays a melodic note using the real Salamander Acoustic Grand Piano when loaded
+ * (for 'piano' or 'rhodes' default), falling back cleanly to the warm synth if offline.
+ */
+function triggerLeadNote(note, duration, time, velocity = 0.85) {
+    const selectedSound = document.getElementById('synth-sound')?.value || 'piano';
+    // Subtle natural velocity humanization (±4%) for organic jazz phrasing
+    const humanVel = Math.max(0.2, Math.min(1, velocity * (0.96 + Math.random() * 0.08)));
+    if (pianoSamplerLoaded && pianoSampler && selectedSound === 'piano') {
+        pianoSampler.triggerAttackRelease(note, duration, time, humanVel);
+    } else if (synth) {
+        synth.triggerAttackRelease(note, duration, time, humanVel);
+    }
+}
+
+function triggerCompChord(notes, duration, time, velocity = 0.30) {
+    const humanVel = Math.max(0.14, Math.min(0.65, velocity * (0.94 + Math.random() * 0.12)));
+    if (pianoSamplerLoaded && pianoSampler) {
+        pianoSampler.triggerAttackRelease(notes, duration, time, humanVel * 0.82);
+    } else if (chordSynth) {
+        chordSynth.triggerAttackRelease(notes, duration, time, humanVel);
+    }
+}
+
+function initAudio() {
+    if (isAudioReady) return Promise.resolve();
+    return Tone.start().then(() => {
+        if (isAudioReady) return;
+        isAudioReady = true;
+
+        const bus = getMasterBus();
+
+        // Load real studio-sampled Salamander Acoustic Grand Piano
+        initSalamanderPiano(bus);
+
+        // Warm Lead Synth chain with subtle Stereo Chorus for vintage Rhodes / Vibraphone / Sax warmth
+        const leadChorus = new Tone.Chorus({ frequency: 2.2, delayTime: 2.8, depth: 0.25, wet: 0.22 }).connect(bus).start();
+        const leadFilter = new Tone.Filter({ frequency: 2600, type: 'lowpass', Q: 0.8 }).connect(leadChorus);
+        const synthOpts = {
+            volume: -6,
+            oscillator: { type: 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
+            envelope: { attack: 0.008, decay: 0.65, sustain: 0.22, release: 1.05 }
+        };
+        synth = new Tone.PolySynth(Tone.Synth, synthOpts).connect(leadFilter);
+
+        // Clean Jazz Comping fallback (high-passed at 240 Hz so piano NEVER muddies the bass!)
+        const chordHP = new Tone.Filter(240, 'highpass').connect(bus);
+        const chordFilter = new Tone.Filter(1900, 'lowpass').connect(chordHP);
+        chordSynth = new Tone.PolySynth(Tone.Synth, {
+            volume: -17,
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.012, decay: 0.38, sustain: 0.18, release: 0.6 }
+        }).connect(chordFilter);
+
+        // Clean, Tight Acoustic Upright Bass routed to DRY bus (ZERO reverb mud!)
+        const dry = getDryBus();
+        const bassFilter = new Tone.Filter({ frequency: 360, type: 'lowpass', Q: 0.9 }).connect(dry);
+        bassSynth = new Tone.MonoSynth({
+            volume: -9.5,
+            oscillator: { type: 'triangle' },
+            filter: { Q: 1.0, type: 'lowpass', rolloff: -24 },
+            envelope: { attack: 0.01, decay: 0.3, sustain: 0.28, release: 0.28 },
+            filterEnvelope: { attack: 0.008, decay: 0.12, sustain: 0.15, release: 0.18, baseFrequency: 140, octaves: 1.4 }
+        }).connect(bassFilter);
+        bassSubSynth = null;
+
+        metroVolumeNode = new Tone.Volume(-4).toDestination();
+        const metroOpts = {
+            harmonicity: 4,
+            modulationIndex: 1.2,
+            envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.04 }
+        };
+        metroAccent = new Tone.FMSynth({ ...metroOpts, volume: -4 }).connect(metroVolumeNode);
+        metroClick = new Tone.FMSynth({ ...metroOpts, volume: -10 }).connect(metroVolumeNode);
+
+        progressionLoop = new Tone.Loop(time => {
+            const progressionChords = document.querySelectorAll('.progression-chord');
+            if (progressionChords.length > 0) {
+                activeProgressionChordIndex = (activeProgressionChordIndex + 1) % progressionChords.length;
+                const activeEl = progressionChords[activeProgressionChordIndex];
+                const chordRoot = activeEl?.dataset?.root;
+                const chordType = activeEl?.dataset?.chordType || 'maj7';
+
+                if (chordRoot && CHORD_FORMULAS[chordType]) {
+                    const chordTones = CHORD_FORMULAS[chordType].intervals.map(i =>
+                        getNoteWithOctave(getMidiFromNoteName(chordRoot + '3') + i, [])
+                    );
+                    const deepBass = getDeepBassNote(chordRoot);
+                    bassSynth.triggerAttackRelease(deepBass, '2n', time);
+                    if (bassSubSynth) bassSubSynth.triggerAttackRelease(deepBass, '2n', time);
+                    triggerCompChord(chordTones, '2n', time, 0.4);
+                }
+
+                Tone.Draw.schedule(() => {
+                    progressionChords.forEach((c, i) => c.classList.toggle('active', i === activeProgressionChordIndex));
+                    renderActiveApproachCard();
+                    if (typeof refreshAllNotationViews === 'function') refreshAllNotationViews();
+
+                    const playPattern = document.getElementById('play-along-pattern-toggle')?.checked;
+                    if (playPattern && !isPlaying) {
+                        if (document.getElementById('tab-scales')?.classList.contains('active')) {
+                            document.getElementById('play-chord-scale-btn')?.click();
+                        } else if (document.getElementById('tab-chord-tones')?.classList.contains('active')) {
+                            document.getElementById('play-chord-tones-btn')?.click();
+                        } else if (document.getElementById('tab-lab')?.classList.contains('active')) {
+                            const activeTargetBtn = document.querySelector('#approach-card-container .target-button.active-target')
+                                || document.querySelector('#approach-card-container .target-button');
+                            if (activeTargetBtn) activeTargetBtn.click();
+                        }
+                    }
+                }, time);
+            }
+        }, '1m');
+
+        Tone.Transport.bpm.value = parseInt(document.getElementById('tempo-slider').value, 10) || 120;
+        changeSynth(document.getElementById('synth-sound').value);
+
+        const audioStatus = document.getElementById('audio-status');
+        if (audioStatus) {
+            audioStatus.textContent = '✓ Audio activado (Piano de Cola + Contrabajo)';
+            audioStatus.classList.add('audio-ready');
+        }
+    });
+}
+
+function changeSynth(soundType) {
+    if (!isAudioReady || !synth) return;
+    const opts = {
+        piano: {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.005, decay: 0.72, sustain: 0.14, release: 1.1 }
+        },
+        rhodes: {
+            oscillator: { type: 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
+            envelope: { attack: 0.007, decay: 0.75, sustain: 0.22, release: 1.15 }
+        },
+        vibraphone: {
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.004, decay: 1.15, sustain: 0.08, release: 1.45 }
+        },
+        synth: {
+            // Warm jazz horn / saxophone timbre
+            oscillator: { type: 'fatsawtooth', count: 2, spread: 10 },
+            envelope: { attack: 0.028, decay: 0.3, sustain: 0.45, release: 0.45 }
+        }
+    };
+    synth.set(opts[soundType] || opts.piano);
+}
+
+/**
+ * Plays a single piano key note when clicked/tapped by the user.
+ */
+function playPianoKeyNote(noteName, keyEl = null) {
+    const trigger = () => {
+        triggerLeadNote(noteName, '2n', Tone.now(), 0.85);
+        if (keyEl) {
+            keyEl.classList.add('key-highlight-target');
+            setTimeout(() => keyEl.classList.remove('key-highlight-target'), 320);
+        }
+    };
+    if (!isAudioReady) {
+        initAudio().then(trigger);
+    } else {
+        trigger();
+    }
+}
+
+/**
+ * Computes delay in milliseconds to align the first approach note to the exact
+ * beat/pickup slot of the running metronome so the target lands squarely on targetBeat.
+ */
+function getMetronomeSyncDelayMs(approachCount, targetBeat, offBeat) {
+    if (!metronomeSequence || metronomeSequence.state !== 'started') return 0;
+
+    const bpm = Tone.Transport.bpm.value || 120;
+    const eighthSec = (60 / bpm) / 2;
+
+    const posParts = String(Tone.Transport.position || '0:0:0').split(':');
+    const beats = parseFloat(posParts[1]) || 0;
+    const sixteenths = parseFloat(posParts[2]) || 0;
+    const currentEighthInBar = beats * 2 + sixteenths / 2; // 0..8
+
+    const targetSlot = (targetBeat - 1) * 2 + (offBeat ? 1 : 0);
+    const startSlot = targetSlot - approachCount;
+    const firstNoteSlotInBar = ((startSlot % 8) + 8) % 8;
+
+    let waitEighths = firstNoteSlotInBar - currentEighthInBar;
+    if (waitEighths <= 0.2) {
+        waitEighths += 8;
+    }
+
+    return Math.round(waitEighths * eighthSec * 1000);
+}
+
+async function playSequence(approachNotes, targetNote, card, chordRoot, options = {}) {
+    if (!isAudioReady || isPlaying) return;
+    isPlaying = true;
+
+    try {
+        const pianoContainer = card.querySelector('.piano-container');
+        const noteDisplay = card.querySelector('.note-display');
+        const notationContainer = card.querySelector('.notation-svg-wrapper');
+        if (noteDisplay) noteDisplay.innerHTML = '';
+
+        const targetBeat = options.targetBeat || (typeof selectedTargetBeat !== 'undefined' ? selectedTargetBeat : 1);
+        const offBeat = options.offBeat !== undefined ? options.offBeat : (typeof isOffBeatTarget !== 'undefined' ? isOffBeatTarget : false);
+        const naming = options.namingMode || (typeof noteNamingMode !== 'undefined' ? noteNamingMode : 'american');
+        const syncToMetronome = options.syncToMetronome !== false;
+        const isBackingOn = typeof backingRunning !== 'undefined' && backingRunning;
+        const muteAudio = options.muteAudio === true || (isBackingOn && typeof backingLayers !== 'undefined' && !backingLayers.melody);
+
+        const allNotes = [...approachNotes, targetNote];
+        const isSwing = document.getElementById('rhythm-selector')?.value === 'swing';
+        const swingRatio = (typeof backingSwingRatio === 'number') ? backingSwingRatio : 0.60;
+        const bpm = Tone.Transport.bpm.value || 120;
+        const quarterSec = 60 / bpm;
+        const baseEighthSec = quarterSec / 2;
+
+        const targetSlot = (targetBeat - 1) * 2 + (offBeat ? 1 : 0);
+        const startSlot = targetSlot - approachNotes.length;
+
+        // Exact alignment with running Backing Track OR Metronome so target lands DEAD-ON targetBeat!
+        if (isBackingOn) {
+            // Backing track triggers us on Beat 1 (slot 0); wait exact slots until startSlot inside this bar!
+            const waitSlots = startSlot > 0 ? startSlot : 0;
+            if (waitSlots > 0) {
+                let waitSec = 0;
+                for (let s = 0; s < waitSlots; s++) {
+                    waitSec += isSwing
+                        ? (s % 2 === 0 ? quarterSec * swingRatio : quarterSec * (1 - swingRatio))
+                        : baseEighthSec;
+                }
+                await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.round(waitSec * 1000))));
+                if (forceStopPlayAll) return;
+            }
+        } else if (syncToMetronome) {
+            const syncDelayMs = getMetronomeSyncDelayMs(approachNotes.length, targetBeat, offBeat);
+            if (syncDelayMs > 0) {
+                if (noteDisplay) {
+                    noteDisplay.innerHTML = `<span class="text-xs theme-muted">Sincronizando con compás...</span>`;
+                }
+                await new Promise(resolve => setTimeout(resolve, syncDelayMs));
+                if (forceStopPlayAll) return;
+                if (noteDisplay) noteDisplay.innerHTML = '';
+            }
+        }
+
+        const playChordComp = () => {
+            if (!chordRoot || isBackingOn) return;
+            const chordType = card.dataset.chordType || 'maj7';
+            const chordFormula = CHORD_FORMULAS[chordType];
+            const chordTones = chordFormula.intervals.map(i =>
+                getNoteWithOctave(getMidiFromNoteName(chordRoot + '3') + i, [])
+            );
+            const deepBass = getDeepBassNote(chordRoot);
+            bassSynth.triggerAttackRelease(deepBass, '2n');
+            if (bassSubSynth) bassSubSynth.triggerAttackRelease(deepBass, '2n');
+            triggerCompChord(chordTones, '2n', Tone.now(), 0.30);
+        };
+
+        // If metronome & backing track are off, play chord immediately for harmonic context
+        const isMetroRunning = metronomeSequence && metronomeSequence.state === 'started';
+        if (!isMetroRunning && !isBackingOn) {
+            playChordComp();
+        }
+
+        for (let i = 0; i < allNotes.length; i++) {
+            if (forceStopPlayAll) {
+                if (synth) synth.releaseAll();
+                return;
+            }
+            const note = allNotes[i];
+            const isTarget = i === allNotes.length - 1;
+            const slotIdx = ((startSlot + i) % 8 + 8) % 8;
+            const isOffbeatSlot = slotIdx % 2 !== 0;
+
+            // Exact swing timing aligned with backingSwingRatio!
+            const stepDurSec = isSwing
+                ? (isOffbeatSlot ? quarterSec * (1 - swingRatio) : quarterSec * swingRatio)
+                : baseEighthSec;
+
+            // Trigger chord right on beat 1 or on target note when synced to metronome
+            if (isMetroRunning && !isBackingOn && isTarget) {
+                playChordComp();
+            }
+
+            if (!muteAudio) {
+                triggerLeadNote(note, isTarget ? '4n' : '8n', Tone.now(), isTarget ? 0.92 : 0.78);
+            }
+
+            // Highlight piano key
+            let key;
+            if (pianoContainer) {
+                key = pianoContainer.querySelector(`[data-note="${note}"]`) ||
+                      pianoContainer.querySelector(`[data-note-flat="${note}"]`);
+            }
+            if (key) {
+                const cssClass = isTarget ? 'key-highlight-target' : 'key-highlight-approach';
+                key.classList.add(cssClass);
+                setTimeout(() => key.classList.remove(cssClass), stepDurSec * 900);
+            }
+
+            // Highlight musical notation note (supports multiple SVG elements for tied target)
+            if (notationContainer) {
+                const noteGroups = notationContainer.querySelectorAll(`[data-note-index="${i}"]`);
+                noteGroups.forEach(noteGroup => {
+                    const hlClass = isTarget ? 'playing-target' : 'playing-approach';
+                    noteGroup.classList.add(hlClass);
+                    setTimeout(() => noteGroup.classList.remove(hlClass), stepDurSec * 950);
+                });
+            }
+
+            // Append formatted note name (American or Latin)
+            if (noteDisplay) {
+                const noteSpan = document.createElement('span');
+                noteSpan.textContent = formatNoteName(note, naming, false);
+                noteSpan.className = isTarget ? 'font-bold' : 'note-approach';
+                noteDisplay.appendChild(noteSpan);
+            }
+
+            await new Promise(resolve => setTimeout(resolve, stepDurSec * 1000));
+        }
+    } finally {
+        isPlaying = false;
+    }
+}
+
+// --- METRONOME ---
+
+function setupMetronome() {
+    if (!isAudioReady) return;
+    const wasPlaying = metronomeSequence && metronomeSequence.state === 'started';
+    if (metronomeSequence) {
+        metronomeSequence.stop().dispose();
+        metronomeSequence = null;
+    }
+
+    const accent = parseInt(document.getElementById('metronome-accent').value, 10);
+    if (accent < 0) {
+        const btn = document.getElementById('metronome-toggle');
+        btn.classList.remove('active-metronome');
+        if (progressionLoop.state !== 'started' && wasPlaying) {
+            Tone.Transport.stop();
+        }
+        return;
+    }
+
+    const events = accent > 0 ? ['C5', ...Array(accent - 1).fill('C4')] : ['C4'];
+    metronomeSequence = new Tone.Sequence((time, note) => {
+        if (note === 'C5') {
+            metroAccent.triggerAttackRelease('G5', '32n', time);
+        } else {
+            metroClick.triggerAttackRelease('G4', '32n', time);
+        }
+    }, events, '4n');
+
+    if (wasPlaying) {
+        metronomeSequence.start(0);
+    }
+}
+
+function toggleMetronome() {
+    if (!isAudioReady) return;
+    const btn = document.getElementById('metronome-toggle');
+    const accentDropdown = document.getElementById('metronome-accent');
+
+    if (metronomeSequence && metronomeSequence.state === 'started') {
+        metronomeSequence.stop();
+        btn.classList.remove('active-metronome');
+        if (progressionLoop.state !== 'started') {
+            Tone.Transport.stop();
+        }
+    } else {
+        if (parseInt(accentDropdown.value, 10) < 0) {
+            accentDropdown.value = '4';
+        }
+        if (!metronomeSequence) {
+            setupMetronome();
+        }
+        if (metronomeSequence) {
+            Tone.Transport.start();
+            metronomeSequence.start(0);
+            btn.classList.add('active-metronome');
+        }
+    }
+}
+
+function toggleProgressionPlayback() {
+    if (!isAudioReady) return;
+    const btn = document.getElementById('progression-play-btn');
+    if (progressionLoop.state === 'started') {
+        progressionLoop.stop();
+        btn.textContent = '🔁 Play-Along';
+        btn.classList.remove('btn-stop');
+        btn.classList.add('btn-primary');
+        if (!metronomeSequence || metronomeSequence.state !== 'started') {
+            Tone.Transport.stop();
+        }
+    } else {
+        const is34 = typeof currentTimeSignature !== 'undefined' && currentTimeSignature === '3/4';
+        progressionLoop.interval = is34 ? '0:3:0' : '1m';
+        Tone.Transport.start();
+        progressionLoop.start(0);
+        btn.textContent = '⏹️ Detener Play-Along';
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-stop');
+    }
+}

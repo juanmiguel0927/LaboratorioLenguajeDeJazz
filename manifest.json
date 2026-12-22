@@ -1,0 +1,19 @@
+{
+  "name": "Laboratorio de Lenguaje de Jazz",
+  "short_name": "Jazz Lab",
+  "description": "Estudio práctico de aproximaciones cromáticas y diatónicas con notación musical, metrónomo y entrenamiento auditivo.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0E1722",
+  "theme_color": "#D97706",
+  "lang": "es",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "ICO.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

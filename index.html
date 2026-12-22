@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#D97706">
+    <title>Laboratorio de Lenguaje de Jazz</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="ICO.jpeg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+    <!-- Pantalla de Intro (~5 segundos, sin botón omitir) -->
+    <div id="intro-screen" class="intro-overlay" aria-label="Bienvenida al Laboratorio de Lenguaje de Jazz">
+        <img src="ICO.jpeg" alt="Laboratorio de Lenguaje de Jazz" class="intro-logo">
+        <h2 class="intro-title">Laboratorio de Lenguaje de Jazz</h2>
+        <p class="intro-subtitle">Del oído a la improvisación.</p>
+        <p class="intro-credit">Creado por <strong>Juan Miguel Ríos Redondo</strong></p>
+        <div class="intro-progress-track">
+            <div class="intro-progress-bar"></div>
+        </div>
+    </div>
+
+    <div class="app-shell container mx-auto px-2.5 py-3 sm:px-5 sm:py-5 lg:px-8 max-w-7xl">
+        <!-- Encabezado centrado optimizado para móvil y tablet -->
+        <header class="text-center space-y-2 mb-4">
+            <h1 class="text-2xl sm:text-4xl font-extrabold theme-heading tracking-tight leading-tight">
+                Laboratorio de Lenguaje de Jazz
+            </h1>
+            <p class="text-sm sm:text-base font-medium theme-muted italic">
+                Del oído a la improvisación.
+            </p>
+            <p class="text-xs sm:text-sm theme-subtle">
+                Creado por <strong>Juan Miguel Ríos Redondo</strong>
+            </p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1 no-print">
+                <button id="guided-mode-header-btn" class="btn btn-primary btn-compact">🎓 Práctica Guiada</button>
+                <button id="header-analytics-btn" class="btn btn-secondary btn-compact">📊 Progreso y DOFA</button>
+                <button id="tutorial-btn" class="btn btn-secondary btn-compact">Tour</button>
+                <button id="glossary-btn" class="btn btn-secondary btn-compact">Glosario</button>
+                <button id="print-pdf-btn" class="btn btn-secondary btn-compact" title="Descargar partitura directamente en PDF">📄 Descargar PDF</button>
+                <button id="theme-toggle-btn" class="btn btn-secondary btn-compact" aria-label="Cambiar modo claro u oscuro">🌙 Oscuro</button>
+            </div>
+        </header>
+
+        <!-- Barra automática de Práctica Guiada (siempre visible / sticky cuando el modo guiado está activo) -->
+        <section id="guided-session-bar" class="hidden sticky-playback-bar theme-panel rounded-xl p-3 sm:p-4 mb-3 border-2 border-amber-500/70 no-print"></section>
+
+        <!-- Barra compacta de estado de audio -->
+        <div id="audio-status" class="audio-status-banner w-full text-center text-xs sm:text-sm font-bold py-1.5 px-3 rounded-lg mb-3 transition-colors">
+            🔊 Audio en pausa — toca cualquier lugar para activar
+        </div>
+
+        <!-- Pestañas principales: Escalas, Tonos y Combinaciones, Aproximaciones, Bebop, Repertorio, Entrenamiento Auditivo -->
+        <nav class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-b theme-border mb-4" aria-label="Navegación principal">
+            <button id="tab-scales" type="button" class="tab active text-center text-xs sm:text-sm">Escalas</button>
+            <button id="tab-chord-tones" type="button" class="tab text-center text-xs sm:text-sm">Tonos y Combinaciones</button>
+            <button id="tab-lab" type="button" class="tab text-center text-xs sm:text-sm">Aproximaciones</button>
+            <button id="tab-bebop" type="button" class="tab text-center text-xs sm:text-sm">Bebop</button>
+            <button id="tab-repertoire" type="button" class="tab text-center text-xs sm:text-sm">Repertorio</button>
+            <button id="tab-ear-trainer" type="button" class="tab text-center text-xs sm:text-sm">Entrenamiento Auditivo</button>
+        </nav>
+
+        <div id="app-content" class="space-y-4">
+            <!-- Progresión compartida (visible en modo Progresión en Escalas, Tonos y Aproximaciones) -->
+            <section id="progression-view-container" class="hidden"></section>
+
+            <!-- ==================== 1. ESCALAS DE ACORDE ==================== -->
+            <div id="chord-scales-view"></div>
+
+            <!-- ==================== 2. TONOS Y COMBINACIONES ==================== -->
+            <div id="chord-tones-view" class="hidden"></div>
+
+            <!-- ==================== 3. APROXIMACIONES ==================== -->
+            <div id="practice-lab-view" class="hidden space-y-4">
+                <!-- Aproximaciones arriba -->
+                <section id="approaches-top-tour" class="theme-panel rounded-xl p-3 sm:p-4 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                            <label for="approach-group" class="text-xs sm:text-sm font-bold theme-heading whitespace-nowrap">Aproximaciones:</label>
+                            <select id="approach-group" class="flex-1 sm:max-w-xs p-2 text-sm theme-select"></select>
+                        </div>
+                        <div id="play-all-container" class="flex items-center justify-end gap-2"></div>
+                    </div>
+                    <div id="combination-selector-container"></div>
+                </section>
+
+                <!-- Tarjeta Principal de Aproximaciones -->
+                <main id="approach-card-container" class="flex justify-center"></main>
+            </div>
+
+            <!-- ==================== 4. METODOLOGÍA BEBOP ==================== -->
+            <div id="bebop-view" class="hidden"></div>
+
+            <!-- ==================== 5. REPERTORIO Y PLAN DE ESTUDIO ==================== -->
+            <div id="repertoire-view" class="hidden"></div>
+
+            <!-- Panel de Configuración Compartido (Armonía, Instrumento, Nomenclatura y Metrónomo) -->
+            <section id="control-panel-tour" class="control-panel theme-panel rounded-xl p-3.5 sm:p-5">
+                    <button id="config-accordion-btn" type="button" class="w-full flex items-center justify-between text-left sm:cursor-default" aria-expanded="true">
+                        <span class="text-sm sm:text-base font-bold theme-heading">⚙️ Armonía, Instrumento, Nomenclatura y Metrónomo</span>
+                        <span id="config-accordion-icon" class="sm:hidden text-xs font-bold theme-muted">Ocultar ▲</span>
+                    </button>
+
+                    <div id="config-panel-body" class="mt-3.5 space-y-4">
+                        <!-- Fila de Armonía e Instrumento -->
+                        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                            <div id="mode-tour">
+                                <label for="practice-mode" class="text-xs font-semibold theme-muted block mb-1">Modo</label>
+                                <select id="practice-mode" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="progression-type-tour" class="hidden">
+                                <label for="progression-type" class="text-xs font-semibold theme-muted block mb-1">Progresión</label>
+                                <select id="progression-type" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="tonality-tour">
+                                <label for="tonality-selector" class="text-xs font-semibold theme-muted block mb-1">Alteraciones</label>
+                                <select id="tonality-selector" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="root-tour">
+                                <label for="root-note" class="text-xs font-semibold theme-muted block mb-1">Raíz</label>
+                                <select id="root-note" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="chord-tour">
+                                <label for="chord-type" class="text-xs font-semibold theme-muted block mb-1">Acorde</label>
+                                <select id="chord-type" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="scale-tour">
+                                <label for="scale-type" class="text-xs font-semibold theme-muted block mb-1">Escala</label>
+                                <select id="scale-type" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="naming-tour">
+                                <label for="note-naming-selector" class="text-xs font-semibold theme-muted block mb-1">Nomenclatura</label>
+                                <select id="note-naming-selector" class="w-full p-2 text-sm">
+                                    <option value="american">Cifrado (C, D, E)</option>
+                                    <option value="latin">Latino (Do, Re, Mi)</option>
+                                </select>
+                            </div>
+                            <div id="instrument-tour">
+                                <label for="instrument-selector" class="text-xs font-semibold theme-muted block mb-1">Instrumento / Clave</label>
+                                <select id="instrument-selector" class="w-full p-2 text-sm"></select>
+                            </div>
+                            <div id="sax-register-tour" class="hidden">
+                                <label for="sax-register-selector" class="text-xs font-semibold theme-muted block mb-1">Registro Saxo</label>
+                                <select id="sax-register-selector" class="w-full p-2 text-sm">
+                                    <option value="standard">Estándar (Bb3 – F6)</option>
+                                    <option value="fsharp">Con Fa♯ Agudo (Bb3 – F♯6)</option>
+                                    <option value="altissimo">Altissimo (Bb3 – C7)</option>
+                                </select>
+                            </div>
+                            <div id="sound-tour">
+                                <label for="synth-sound" class="text-xs font-semibold theme-muted block mb-1">Sonido</label>
+                                <select id="synth-sound" class="w-full p-2 text-sm"></select>
+                            </div>
+                        </div>
+
+                        <!-- Fila de Metrónomo y Ritmo -->
+                        <div class="border-t theme-border pt-3.5">
+                            <div id="metronome-controls-tour" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
+                                <div>
+                                    <label for="tempo-slider" class="text-xs font-semibold theme-muted block">
+                                        Tempo: <span id="tempo-display" class="theme-heading font-bold">120</span> BPM
+                                    </label>
+                                    <input type="range" id="tempo-slider" min="40" max="240" value="120" class="w-full mt-2 h-2 theme-range rounded-lg appearance-none cursor-pointer">
+                                </div>
+                                <div>
+                                    <label for="rhythm-selector" class="text-xs font-semibold theme-muted block mb-1">Sensación Rítmica</label>
+                                    <select id="rhythm-selector" class="w-full p-2 text-sm">
+                                        <option value="swing">Swing (Corcheas Jazz)</option>
+                                        <option value="straight">Recto (Corcheas)</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-1 space-y-2">
+                                    <div>
+                                        <label for="metronome-volume" class="text-xs font-semibold theme-muted block">
+                                            Volumen Metrónomo: <span id="metro-vol-display">0</span> dB
+                                        </label>
+                                        <input type="range" id="metronome-volume" min="-40" max="6" value="0" class="w-full h-2 theme-range rounded-lg appearance-none cursor-pointer">
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <select id="metronome-accent" class="w-full p-2 text-xs sm:text-sm">
+                                            <option value="-1">Apagado</option>
+                                            <option value="0">Sin Acento</option>
+                                            <option value="2">Cada 2</option>
+                                            <option value="3">Cada 3</option>
+                                            <option value="4" selected>Cada 4</option>
+                                        </select>
+                                        <button id="metronome-toggle" class="btn btn-secondary btn-compact w-full">🥁 Metrónomo</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Base Rítmica (Acordes + Bajo + Percusión) -->
+                        <div class="border-t theme-border pt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="shared-backing-play-btn" class="btn btn-primary btn-compact backing-play-btn">🥁 Base (Acordes+Bajo+Bat.)</button>
+                                <select id="shared-backing-style" class="p-1.5 text-xs sm:text-sm theme-select backing-style-select" aria-label="Estilo de base rítmica">
+                                    <option value="swing">Swing Jazz</option>
+                                    <option value="bossa">Bossa Nova / Latin</option>
+                                    <option value="waltz">Vals Jazz (3/4)</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" class="pill-toggle-btn active" data-backing-layer="chords">🎹 Acordes</button>
+                                <button type="button" class="pill-toggle-btn active" data-backing-layer="bass">🎸 Bajo</button>
+                                <button type="button" class="pill-toggle-btn active" data-backing-layer="drums">🥁 Percusión</button>
+                            </div>
+                        </div>
+
+                        <div id="progression-play-btn-container" class="flex flex-wrap items-center justify-end gap-2">
+                            <label id="play-along-pattern-wrap" class="hidden inline-flex items-center gap-1.5 text-xs font-semibold theme-muted cursor-pointer select-none">
+                                <input type="checkbox" id="play-along-pattern-toggle" checked class="rounded cursor-pointer">
+                                <span>Tocar patrón en cada compás</span>
+                            </label>
+                            <button id="progression-play-btn" class="btn btn-primary btn-compact hidden w-full sm:w-auto">🔁 Play-Along</button>
+                        </div>
+                    </div>
+                </section>
+
+            <!-- ==================== 4. ENTRENAMIENTO AUDITIVO ==================== -->
+            <div id="ear-trainer-view" class="hidden text-center">
+                <div class="theme-panel p-4 sm:p-6 rounded-xl max-w-3xl mx-auto space-y-4">
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-bold theme-heading">Entrenamiento Auditivo</h2>
+                        <p class="text-xs sm:text-sm theme-muted mt-1">Escucha la aproximación, observa la partitura e identifica el patrón.</p>
+                        <p id="ear-trainer-context-badge" class="inline-block mt-2 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/35 theme-heading"></p>
+                    </div>
+
+                    <div class="flex justify-center gap-6 text-sm sm:text-base">
+                        <div class="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+                            Puntaje: <span id="ear-trainer-score" class="font-bold text-emerald-600">0</span>
+                        </div>
+                        <div class="px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30">
+                            Intentos: <span id="ear-trainer-attempts" class="font-bold text-cyan-600">0</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-1.5" id="ear-category-strip">
+                        <button type="button" class="pill-toggle-btn active" data-ear-cat="all">🌟 Todo lo Estudiado</button>
+                        <button type="button" class="pill-toggle-btn" data-ear-cat="scales">🎼 Escalas</button>
+                        <button type="button" class="pill-toggle-btn" data-ear-cat="combos">🎯 Combinaciones</button>
+                        <button type="button" class="pill-toggle-btn" data-ear-cat="approaches">⚡ Aproximaciones</button>
+                        <button type="button" class="pill-toggle-btn" data-ear-cat="bebop">🎺 Bebop</button>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-2.5">
+                        <button id="ear-trainer-listen-btn" class="btn btn-primary text-sm sm:text-base py-2.5 px-5">🎵 Escuchar y Jugar</button>
+                        <button id="ear-trainer-replay-btn" class="btn btn-secondary text-sm sm:text-base py-2.5 px-4 hidden">🔁 Repetir Audio</button>
+                    </div>
+
+                    <!-- Partitura en Entrenamiento Auditivo -->
+                    <div id="ear-trainer-notation-panel" class="notation-panel hidden text-left">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-xs font-bold theme-heading">🎼 Partitura del Ejercicio</span>
+                            <div class="flex items-center gap-2">
+                                <span id="ear-trainer-notation-hint" class="text-xs theme-muted"></span>
+                                <label class="inline-flex items-center gap-1.5 text-xs theme-muted cursor-pointer select-none">
+                                    <input type="checkbox" id="ear-trainer-hide-toggle" class="rounded cursor-pointer">
+                                    <span>Ocultar hasta responder</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="ear-trainer-notation" class="notation-svg-wrapper"></div>
+                    </div>
+
+                    <div id="ear-trainer-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3"></div>
+                    <p id="ear-trainer-feedback" class="min-h-6 font-semibold text-sm sm:text-base"></p>
+                </div>
+            </div>
+        </div>
+
+        <footer class="text-center mt-8 pb-4 theme-subtle text-xs">
+            &copy; <span id="copyright-year"></span> Juan Miguel Ríos Redondo · Laboratorio de Lenguaje de Jazz. Todos los derechos reservados.
+        </footer>
+    </div>
+
+    <!-- Modal de Bienvenida: Práctica Guiada o Práctica Libre -->
+    <div id="welcome-mode-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title">
+        <div class="modal-content max-w-2xl">
+            <div class="text-center mb-5">
+                <h2 id="welcome-modal-title" class="text-2xl sm:text-3xl font-extrabold theme-heading">¿Cómo quieres practicar hoy?</h2>
+                <p class="text-xs sm:text-sm theme-muted mt-1">Laboratorio de Lenguaje de Jazz · <em>Del oído a la improvisación.</em></p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="p-4 rounded-xl border-2 border-amber-500/70 flex flex-col justify-between gap-3">
+                    <div class="space-y-2">
+                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500 text-slate-950">Recomendado · 24 Lecciones + 8 Bebop</span>
+                        <h3 class="text-lg font-bold theme-heading">🎓 Práctica Guiada Automática</h3>
+                        <p class="text-xs theme-muted leading-relaxed">
+                            Programa completo de <strong>4 Niveles × 6 Lecciones (24 lecciones)</strong>. Cada lección integra <strong>6 pasos coherentes</strong> (<strong>Escala → Combinaciones → Aproximación → Bebop → Oído → Tema Completo</strong>) sobre todos los acordes del estándar:
+                        </p>
+                        <ul class="text-[11px] theme-muted space-y-0.5 pl-4 list-disc">
+                            <li><strong>28 Escalas</strong> (4 sistemas armónicos completos)</li>
+                            <li><strong>42 Combinaciones</strong> de tonos + <strong>Ritmos A–H</strong></li>
+                            <li><strong>23 Aproximaciones</strong> (1–5 notas, tiempos 1–4, <code>&amp;</code> y 3/4)</li>
+                            <li><strong>8 Lecciones Bebop</strong> (Metodología Bebop integrada)</li>
+                            <li><strong>24 Estándares</strong> completos con Base, Count-In y Bucle A–B</li>
+                        </ul>
+                        <p class="text-[11px] italic theme-subtle">Incluye progreso acumulado, gamificación, Matriz DOFA y temporizador (15 / 30 / 45 min).</p>
+                    </div>
+                    <button type="button" id="welcome-start-guided-btn" class="btn btn-primary w-full text-sm py-2.5">Iniciar Práctica Guiada →</button>
+                </div>
+
+                <div class="p-4 rounded-xl border theme-border flex flex-col justify-between gap-3">
+                    <div class="space-y-2">
+                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border theme-border theme-muted">Exploración total</span>
+                        <h3 class="text-lg font-bold theme-heading">🎷 Práctica Libre</h3>
+                        <p class="text-xs theme-muted leading-relaxed">
+                            Accede directamente a todas las herramientas sin restricciones: <strong>28 escalas</strong>, <strong>42 combinaciones</strong> con ritmos A–H, <strong>aproximaciones</strong>, metodología <strong>Bebop</strong> paso a paso, <strong>repertorio</strong> con base rítmica completa (Acordes + Bajo + Batería), bucle A–B, modo 1 sí / 1 no, grabadora y entrenamiento auditivo.
+                        </p>
+                    </div>
+                    <button type="button" id="welcome-start-free-btn" class="btn btn-secondary w-full text-sm py-2.5">Entrar en Modo Libre</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Progreso, Gamificación (Donut + Barras) y Matriz DOFA -->
+    <div id="analytics-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Progreso, Gamificación y Matriz DOFA">
+        <div class="modal-content max-w-3xl">
+            <button class="modal-close-btn">&times;</button>
+            <div id="analytics-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Modal Glosario -->
+    <div id="glossary-modal" class="modal-overlay">
+        <div class="modal-content prose">
+            <button class="modal-close-btn">&times;</button>
+        </div>
+    </div>
+
+    <!-- Tour Guiado -->
+    <div id="tour-overlay" class="tour-overlay"></div>
+    <div id="tour-popover" class="tour-popover">
+        <div id="tour-content" class="mb-4"></div>
+        <div class="flex justify-between items-center">
+            <button id="tour-prev" class="btn btn-secondary btn-compact">Anterior</button>
+            <span id="tour-step-indicator" class="text-xs theme-muted"></span>
+            <button id="tour-next" class="btn btn-primary btn-compact">Siguiente</button>
+        </div>
+        <button id="tour-close" class="modal-close-btn">&times;</button>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/theory.js"></script>
+    <script src="js/notation.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/backingTrack.js"></script>
+    <script src="js/midiExport.js"></script>
+    <script src="js/languageTools.js"></script>
+    <script src="js/repertoireData.js"></script>
+    <script src="js/bebop.js"></script>
+    <script src="js/repertoire.js"></script>
+    <script src="js/analytics.js"></script>
+    <script src="js/guidedMode.js"></script>
+    <script src="js/earTrainer.js"></script>
+    <script src="js/help.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

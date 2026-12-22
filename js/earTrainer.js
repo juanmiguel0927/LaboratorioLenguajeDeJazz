@@ -1,0 +1,369 @@
+// --- INTEGRATED EAR TRAINER MODULE ---
+// Evaluates ALL studied contents coherently: Escalas, Combinaciones de Tonos, Aproximaciones y Bebop!
+
+let earTrainerState = {};
+let earTrainerHideScoreUntilAnswer = false;
+let earTrainerCategory = 'all'; // 'all' | 'scales' | 'combos' | 'approaches' | 'bebop'
+
+function getCoherentEarContext() {
+    const allApproaches = Object.entries(APPROACH_DEFINITIONS)
+        .filter(([k]) => k !== 'Favoritos')
+        .flatMap(([, v]) => v);
+
+    if (typeof guidedActive !== 'undefined' && guidedActive && typeof GUIDED_CURRICULUM !== 'undefined') {
+        const lesson = GUIDED_CURRICULUM[guidedLessonIndex] || GUIDED_CURRICULUM[0];
+        const studiedApproachIds = new Set();
+        const studiedScaleKeys = new Set();
+        const studiedCombos = [];
+        for (let i = 0; i <= guidedLessonIndex; i++) {
+            const l = GUIDED_CURRICULUM[i];
+            if (!l) continue;
+            if (l.approachId) studiedApproachIds.add(l.approachId);
+            (l.scales || []).forEach(s => studiedScaleKeys.add(s));
+            (l.combos || []).forEach(c => studiedCombos.push(c));
+        }
+        const studiedApproaches = allApproaches.filter(a => studiedApproachIds.has(a.id));
+        const currentApproach = allApproaches.find(a => a.id === lesson.approachId) || studiedApproaches[0] || allApproaches[0];
+        const distractorGroup = APPROACH_DEFINITIONS[lesson.approachGroup] || allApproaches;
+        const bhNum = Math.min(8, Math.floor(guidedLessonIndex / 3) + 1);
+
+        return {
+            isGuided: true,
+            lessonNum: lesson.num,
+            lessonTitle: lesson.title,
+            root: lesson.root,
+            chordType: lesson.chordType,
+            scaleKey: lesson.scales[0] || 'ionian',
+            approachGroup: lesson.approachGroup,
+            currentApproach,
+            studiedApproaches: studiedApproaches.length ? studiedApproaches : [currentApproach],
+            distractorApproaches: studiedApproaches.length >= 4 ? studiedApproaches : distractorGroup,
+            studiedScaleKeys: Array.from(studiedScaleKeys),
+            studiedCombos: studiedCombos.length ? studiedCombos : lesson.combos,
+            bebopLevel: bhNum
+        };
+    }
+
+    const harmony = typeof getActiveHarmonyContext === 'function'
+        ? getActiveHarmonyContext()
+        : { root: 'C', chordKey: 'maj7', scaleKey: 'ionian' };
+
+    return {
+        isGuided: false,
+        root: harmony.root,
+        chordType: harmony.chordKey,
+        scaleKey: harmony.scaleKey,
+        approachGroup: 'Todos los contenidos',
+        currentApproach: null,
+        studiedApproaches: allApproaches,
+        distractorApproaches: allApproaches,
+        studiedScaleKeys: Object.keys(SCALE_FORMULAS),
+        studiedCombos: COMBINATION_TIERS.flatMap(t => t.pairs),
+        bebopLevel: 8
+    };
+}
+
+function renderEarTrainerNotation(revealed = true) {
+    const wrapper = document.getElementById('ear-trainer-notation');
+    const hint = document.getElementById('ear-trainer-notation-hint');
+    if (!wrapper || !earTrainerState.kind) return;
+
+    if (earTrainerHideScoreUntilAnswer && !revealed) {
+        wrapper.innerHTML = `<p class="text-sm theme-muted py-6">🎧 Escucha primero... la partitura se revelará al responder.</p>`;
+        if (hint) hint.textContent = 'Modo reto activo';
+        return;
+    }
+
+    const inst = INSTRUMENT_TRANSPOSITIONS[currentInstrument] || INSTRUMENT_TRANSPOSITIONS.C;
+    const transposedRoot = transposeChordRoot(earTrainerState.root, inst.semitones);
+    const scaleFormula = SCALE_FORMULAS[earTrainerState.scaleKey] || SCALE_FORMULAS.ionian;
+    const writtenScale = buildScale(transposedRoot, scaleFormula.intervals, 4);
+    const chordSym = CHORD_FORMULAS[earTrainerState.chordType]?.symbol || 'maj7';
+    const chordLabel = formatChordName(transposedRoot, chordSym, noteNamingMode);
+
+    if (earTrainerState.kind === 'approaches') {
+        const writtenAll = transposeSequenceForInstrument(
+            [...earTrainerState.sequence, earTrainerState.target],
+            currentInstrument,
+            writtenScale,
+            transposedRoot
+        );
+        renderNotationSVG(wrapper, {
+            approachNotes: writtenAll.slice(0, -1),
+            targetNote: writtenAll[writtenAll.length - 1],
+            targetBeat: selectedTargetBeat,
+            offBeat: isOffBeatTarget,
+            chordLabel,
+            targetDegreeLabel: earTrainerState.targetDegreeLabel || 'T3',
+            clef: inst.clef,
+            namingMode: noteNamingMode,
+            showNoteLabels: true
+        });
+        if (hint) hint.textContent = `⚡ Aproximación · Tiempo ${selectedTargetBeat}${isOffBeatTarget ? '&' : ''} · ${inst.short}`;
+    } else if (earTrainerState.kind === 'scales') {
+        const writtenNotes = transposeSequenceForInstrument(earTrainerState.notes, currentInstrument, writtenScale, transposedRoot);
+        renderChordScaleSVG(wrapper, {
+            notes: writtenNotes,
+            durations: earTrainerState.durations,
+            subdivision: '8n',
+            chordLabel,
+            clef: inst.clef,
+            namingMode: noteNamingMode,
+            degreeLabels: earTrainerState.degreeLabels || []
+        });
+        if (hint) hint.textContent = `🎼 Escala · ${inst.short}`;
+    } else if (earTrainerState.kind === 'combos') {
+        const writtenNotes = transposeSequenceForInstrument(earTrainerState.notes, currentInstrument, writtenScale, transposedRoot);
+        renderChordToneRhythmSVG(wrapper, {
+            mode: 'rhythm',
+            notes: writtenNotes,
+            degreeLabels: earTrainerState.degreeLabels || [],
+            intervalLabels: earTrainerState.degreeLabels || [],
+            rhythmKey: 'half',
+            chordLabel,
+            clef: inst.clef,
+            namingMode: noteNamingMode
+        });
+        if (hint) hint.textContent = `🎯 Combinación de Tonos · ${inst.short}`;
+    } else if (earTrainerState.kind === 'bebop' && earTrainerState.leadBars && typeof renderLeadSheetSVG === 'function') {
+        renderLeadSheetSVG(wrapper, {
+            leadSheetBars: earTrainerState.leadBars,
+            clef: inst.clef,
+            timeSig: '4/4',
+            namingMode: noteNamingMode,
+            activeBarIndex: 0,
+            isPreviewModel: true,
+            displayOptions: { showNotes: true, showBeats: true, showIntervals: true, showResource: false, showPlayhead: false }
+        });
+        if (hint) hint.textContent = `🎺 Recurso Bebop · ${inst.short}`;
+    }
+}
+
+function replayEarTrainerAudio() {
+    if (!earTrainerState.kind) return;
+    const earView = document.getElementById('ear-trainer-view');
+    earView.dataset.chordType = earTrainerState.chordType || 'maj7';
+
+    if (earTrainerState.kind === 'approaches') {
+        playSequence(earTrainerState.sequence, earTrainerState.target, earView, earTrainerState.root, {
+            syncToMetronome: false
+        });
+    } else if (earTrainerState.kind === 'bebop' && earTrainerState.notes) {
+        playCustomPattern(earTrainerState.notes, earTrainerState.durations, earView, earTrainerState.root, earTrainerState.chordType);
+    } else if (earTrainerState.notes) {
+        playCustomPattern(earTrainerState.notes, earTrainerState.durations, earView, earTrainerState.root, earTrainerState.chordType);
+    }
+}
+
+function buildEarQuestion(ctx) {
+    const kinds = ['approaches', 'scales', 'combos', 'bebop'];
+    const chosenKind = earTrainerCategory === 'all'
+        ? kinds[Math.floor(Math.random() * kinds.length)]
+        : earTrainerCategory;
+
+    if (chosenKind === 'scales') {
+        const poolKeys = ctx.studiedScaleKeys.length >= 2 ? ctx.studiedScaleKeys : ['ionian', 'dorian', 'mixolydian', 'altered'];
+        const correctKey = poolKeys[Math.floor(Math.random() * poolKeys.length)];
+        const allKeys = Object.keys(SCALE_FORMULAS);
+        const wrongs = [];
+        let guard = 0;
+        while (wrongs.length < 3 && guard < 100) {
+            guard++;
+            const k = (poolKeys.length >= 4 ? poolKeys : allKeys)[Math.floor(Math.random() * (poolKeys.length >= 4 ? poolKeys.length : allKeys.length))];
+            if (k !== correctKey && !wrongs.includes(k)) wrongs.push(k);
+        }
+        const ex = CHORD_SCALE_EXERCISES[0]; // 1->7
+        const exData = buildChordScaleExercise(ctx.root, correctKey, ex, ctx.chordType);
+        return {
+            kind: 'scales',
+            root: ctx.root,
+            chordType: ctx.chordType,
+            scaleKey: correctKey,
+            notes: exData.notes,
+            durations: exData.durations,
+            degreeLabels: exData.degreeLabels,
+            correctAnswer: { id: correctKey, name: `🎼 Escala: ${SCALE_FORMULAS[correctKey]?.name || correctKey}` },
+            options: [correctKey, ...wrongs]
+                .map(k => ({ id: k, name: `🎼 ${SCALE_FORMULAS[k]?.name || k}` }))
+                .sort(() => Math.random() - 0.5)
+        };
+    }
+
+    if (chosenKind === 'combos') {
+        const iMap = getChordIntervalMap(ctx.chordType, ctx.scaleKey);
+        const pool = ctx.studiedCombos.length >= 2 ? ctx.studiedCombos : [[3, 7], [7, 3], [5, 9], [3, 13]];
+        const correctPair = pool[Math.floor(Math.random() * pool.length)];
+        const allPairs = COMBINATION_TIERS.flatMap(t => t.pairs);
+        const wrongs = [];
+        let guard = 0;
+        while (wrongs.length < 3 && guard < 100) {
+            guard++;
+            const cand = (pool.length >= 4 ? pool : allPairs)[Math.floor(Math.random() * (pool.length >= 4 ? pool.length : allPairs.length))];
+            const id = `${cand[0]}-${cand[1]}`;
+            if (id !== `${correctPair[0]}-${correctPair[1]}` && !wrongs.some(w => `${w[0]}-${w[1]}` === id)) {
+                wrongs.push(cand);
+            }
+        }
+        const allSeven = getTargetEntries(ctx.root, ctx.chordType, ctx.scaleKey, [], true);
+        const degMap = {};
+        CHORD_TONE_DEGREES.forEach((d, idx) => { if (allSeven[idx]) degMap[d] = allSeven[idx]; });
+        const eA = degMap[correctPair[0]] || allSeven[1];
+        const eB = degMap[correctPair[1]] || allSeven[3];
+        const fmtPair = ([a, b]) => `🎯 Comb. ${iMap[a] || a} → ${iMap[b] || b}`;
+        return {
+            kind: 'combos',
+            root: ctx.root,
+            chordType: ctx.chordType,
+            scaleKey: ctx.scaleKey,
+            notes: [eA.note, eB.note],
+            durations: ['2n', '2n'],
+            degreeLabels: [iMap[correctPair[0]] || String(correctPair[0]), iMap[correctPair[1]] || String(correctPair[1])],
+            correctAnswer: { id: `${correctPair[0]}-${correctPair[1]}`, name: fmtPair(correctPair) },
+            options: [correctPair, ...wrongs]
+                .map(p => ({ id: `${p[0]}-${p[1]}`, name: fmtPair(p) }))
+                .sort(() => Math.random() - 0.5)
+        };
+    }
+
+    if (chosenKind === 'bebop' && typeof buildBarryExtraNotesLine === 'function') {
+        const bebopCatalog = [
+            { id: 'extras', name: '🎺 Bebop: Notas de Paso (+)', build: () => {
+                const l = buildBarryExtraNotesLine(ctx.root, 'dominant', 1, 0);
+                return l.notes.slice(0, 8).map((cn, i) => ({ type: 'note', concertNote: cn, duration: '8n', slots: 1, startSlot: i, isTarget: l.extraFlags[i], degreeLabel: l.labels[i] }));
+            }},
+            { id: 'triplets', name: '🎺 Bebop: Tresillo + Escala', build: () => buildBarryFormulaEvents(ctx.root, 3, 1, '7', 'ear') },
+            { id: 'pivot', name: '🎺 Bebop: Pivoting (Salto 8.ª)', build: () => buildBarryFormulaEvents(ctx.root, 5, 1, '7', 'ear') },
+            { id: 'dim3', name: '🎺 Bebop: Imp. Menor + °7 en 3.ª', build: () => {
+                const rM = getMidiFromNoteName(`${ctx.root}4`);
+                return [7, 10, 14, 17, 13, 10, 7, 4].map((s, i) => ({ type: 'note', concertNote: bebopSpell(rM + s, ctx.root, 'dominant'), duration: '8n', slots: 1, startSlot: i, isTarget: i === 0 || i === 4 || i === 7, degreeLabel: '' }));
+            }},
+            { id: 'phrase5', name: '🎺 Bebop: Frase de Salto (5)', build: () => buildBarryTroublePhraseEvents(ctx.root, '5').events }
+        ];
+        const correct = bebopCatalog[Math.floor(Math.random() * bebopCatalog.length)];
+        const wrongs = bebopCatalog.filter(x => x.id !== correct.id).sort(() => Math.random() - 0.5).slice(0, 3);
+        const evs = correct.build();
+        const leadBars = typeof packEventsIntoExact44Bars === 'function'
+            ? packEventsIntoExact44Bars(evs, ctx.root, '7', '7', 'mixolydian', '')
+            : [];
+        const notes = evs.filter(e => e.type === 'note').map(e => e.concertNote);
+        const durations = evs.filter(e => e.type === 'note').map(e => e.duration || '8n');
+        return {
+            kind: 'bebop',
+            root: ctx.root,
+            chordType: '7',
+            scaleKey: 'mixolydian',
+            leadBars,
+            notes,
+            durations,
+            correctAnswer: { id: correct.id, name: correct.name },
+            options: [correct, ...wrongs].map(x => ({ id: x.id, name: x.name })).sort(() => Math.random() - 0.5)
+        };
+    }
+
+    // Default: 'approaches'
+    const pool = ctx.studiedApproaches;
+    const candidatePool = ctx.distractorApproaches || pool;
+    const correctAnswer = (ctx.isGuided && ctx.currentApproach && Math.random() < 0.65)
+        ? ctx.currentApproach
+        : pool[Math.floor(Math.random() * pool.length)];
+    const wrongAnswers = [];
+    let guard = 0;
+    while (wrongAnswers.length < Math.min(3, candidatePool.length - 1) && guard < 100) {
+        guard++;
+        const randomWrong = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+        if (randomWrong.id !== correctAnswer.id && !wrongAnswers.some(a => a.id === randomWrong.id)) {
+            wrongAnswers.push(randomWrong);
+        }
+    }
+    const targets = getTargetEntries(ctx.root, ctx.chordType, ctx.scaleKey, correctAnswer.code, false);
+    const chosenTarget = targets[1] || targets[0];
+    return {
+        kind: 'approaches',
+        root: ctx.root,
+        chordType: ctx.chordType,
+        scaleKey: ctx.scaleKey,
+        target: chosenTarget ? chosenTarget.note : 'E4',
+        targetDegreeLabel: chosenTarget ? chosenTarget.degreeLabel : 'T3',
+        sequence: chosenTarget ? chosenTarget.sequence : [],
+        correctAnswer: { id: correctAnswer.id, name: `⚡ ${correctAnswer.name}` },
+        options: [correctAnswer, ...wrongAnswers]
+            .map(a => ({ id: a.id, name: `⚡ ${a.name}` }))
+            .sort(() => Math.random() - 0.5)
+    };
+}
+
+function startEarTrainerGame() {
+    const listenBtn = document.getElementById('ear-trainer-listen-btn');
+    const replayBtn = document.getElementById('ear-trainer-replay-btn');
+    if (listenBtn) listenBtn.disabled = true;
+
+    const ctx = getCoherentEarContext();
+    const q = buildEarQuestion(ctx);
+    earTrainerState = { ...q, answered: false };
+
+    const contextBanner = document.getElementById('ear-trainer-context-badge');
+    if (contextBanner) {
+        const chSym = CHORD_FORMULAS[ctx.chordType]?.symbol || '';
+        const chLbl = formatChordName(ctx.root, chSym, noteNamingMode);
+        contextBanner.textContent = ctx.isGuided
+            ? `🎯 Lección ${ctx.lessonNum} (${chLbl}): Escalas + Combinaciones + Aproximaciones + Bebop`
+            : `🎯 Contexto actual (${chLbl}): Escalas, Combinaciones, Aproximaciones y Bebop`;
+    }
+
+    const notationBox = document.getElementById('ear-trainer-notation-panel');
+    if (notationBox) notationBox.classList.remove('hidden');
+    if (replayBtn) replayBtn.classList.remove('hidden');
+
+    renderEarTrainerNotation(!earTrainerHideScoreUntilAnswer);
+    replayEarTrainerAudio();
+
+    const optionsContainer = document.getElementById('ear-trainer-options');
+    optionsContainer.innerHTML = '';
+    q.options.forEach(opt => {
+        const button = document.createElement('button');
+        button.className = 'btn btn-secondary text-sm py-3 px-3';
+        button.textContent = opt.name;
+        button.onclick = () => checkEarTrainerAnswer(opt.id, button);
+        optionsContainer.appendChild(button);
+    });
+
+    document.getElementById('ear-trainer-feedback').textContent = '';
+    setTimeout(() => {
+        if (listenBtn) listenBtn.disabled = false;
+    }, 1000);
+}
+
+function checkEarTrainerAnswer(selectedId, button) {
+    const scoreEl = document.getElementById('ear-trainer-score');
+    const attemptsEl = document.getElementById('ear-trainer-attempts');
+    const feedbackEl = document.getElementById('ear-trainer-feedback');
+
+    attemptsEl.textContent = parseInt(attemptsEl.textContent, 10) + 1;
+    earTrainerState.answered = true;
+    renderEarTrainerNotation(true);
+
+    document.querySelectorAll('#ear-trainer-options button').forEach(btn => {
+        btn.disabled = true;
+    });
+
+    const isCorrect = selectedId === earTrainerState.correctAnswer.id;
+    if (typeof recordEarTrainerResult === 'function') {
+        recordEarTrainerResult(isCorrect);
+    }
+
+    if (isCorrect) {
+        scoreEl.textContent = parseInt(scoreEl.textContent, 10) + 1;
+        feedbackEl.textContent = '¡Correcto! (+15 XP)';
+        feedbackEl.className = 'mt-4 min-h-6 font-semibold text-emerald-500';
+        button.classList.replace('btn-secondary', 'btn-primary');
+        setTimeout(startEarTrainerGame, 1500);
+    } else {
+        feedbackEl.textContent = `Incorrecto. La respuesta era: ${earTrainerState.correctAnswer.name}`;
+        feedbackEl.className = 'mt-4 min-h-6 font-semibold text-rose-500';
+        button.classList.replace('btn-secondary', 'btn-stop');
+        document.getElementById('ear-trainer-listen-btn').textContent = '🎵 Siguiente Pregunta';
+        document.querySelectorAll('#ear-trainer-options button').forEach(btn => {
+            btn.disabled = false;
+        });
+    }
+}
