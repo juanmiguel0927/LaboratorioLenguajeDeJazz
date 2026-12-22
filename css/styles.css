@@ -1181,14 +1181,23 @@ body.guided-focus-mode .secondary-play-btn {
     pointer-events: none;
 }
 
-/* Sticky playback toolbar so Play/Stop, Base, Guía, 1 sí/1 no & Bar # are ALWAYS visible while scrolling */
+/* Sticky playback toolbar ONLY on desktop (>=1024px); on mobile/tablet stays static so it NEVER covers the notation or piano! */
 .sticky-playback-bar {
-    position: sticky;
-    top: 0.35rem;
-    z-index: 35;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+    position: static;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+@media (min-width: 1024px) {
+    .sticky-playback-bar {
+        position: sticky;
+        top: 0.35rem;
+        z-index: 35;
+        max-height: 42vh;
+        overflow-y: auto;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+    }
 }
 
 /* High-contrast live note illumination when ANY note is playing (Light & Dark mode) */

@@ -8,6 +8,7 @@ let guidedMicroStep = 0;      // 0: Escala, 1: Combinaciones, 2: Aproximación, 
 let guidedScaleSubIdx = 0;    // Index within lesson.scales when a lesson has 2+ scales
 let guidedComboSubIdx = 0;    // Index within lesson.combos (always 2 inverse pairs, e.g. 1-3 & 3-1)
 let guidedShowFullMap = false;
+let guidedMobileExpanded = false; // On mobile (<768px), starts compact so notation & piano are immediately visible!
 let guidedCompletedLessons = {}; // { L1: true, ... }
 
 function getLessonTensionConfig(lessonIdx = guidedLessonIndex) {
@@ -948,48 +949,56 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
         ? '⏹️ Detener'
         : (guidedMicroStep === 5 ? '▶️ Play Tema' : (guidedMicroStep === 4 ? '▶️ Escuchar Reto' : '▶️ Play Práctica'));
 
+    const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
+    const hideExtraDetails = isMobileScreen && !guidedMobileExpanded;
+
     bar.classList.remove('hidden');
     bar.innerHTML = `
-        <div class="space-y-2.5">
-            <!-- Fila 1: Título ancho completo + Gamificación (Rango, XP, Racha) -->
-            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 border-b theme-border pb-2">
-                <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500 text-slate-950">
-                            🎓 Lección ${lesson.num} / ${GUIDED_CURRICULUM.length} · ${lesson.level}
-                        </span>
-                        <span class="text-xs font-bold theme-heading">Tema: ${tune.title} (${targetBpm} BPM)</span>
+        <div class="space-y-2">
+            <!-- Fila 1: Título + Toggle Compacto en Celular + Gamificación -->
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-1.5 border-b theme-border pb-2">
+                <div class="space-y-0.5">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500 text-slate-950">
+                                🎓 L${lesson.num}/${GUIDED_CURRICULUM.length} · ${lesson.level}
+                            </span>
+                            <span class="text-xs font-bold theme-heading">${tune.title} (${targetBpm} BPM)</span>
+                        </div>
+                        <button type="button" id="guided-mobile-expand-btn" class="sm:hidden pill-toggle-btn text-[11px] py-0.5 px-2">
+                            ${guidedMobileExpanded ? '▲ Compactar' : '▼ Más controles'}
+                        </button>
                     </div>
                     <h3 class="text-sm sm:text-base font-extrabold theme-heading leading-snug">${lesson.title}</h3>
-                    <p class="text-xs theme-muted">${microDescriptions[guidedMicroStep]}</p>
+                    <p class="text-xs theme-muted ${hideExtraDetails ? 'hidden' : ''}">${microDescriptions[guidedMicroStep]}</p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold sm:justify-end shrink-0">
+                <div class="${hideExtraDetails ? 'hidden' : 'flex'} sm:flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold sm:justify-end shrink-0">
                     <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 theme-heading">${rank.icon} ${rank.title}</span>
                     <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 theme-heading">⚡ ${xpVal} XP</span>
                     <span class="px-2.5 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 theme-heading">🔥 ${streakVal}d</span>
                 </div>
             </div>
 
-            <!-- Fila 2: UN SOLO PLAY GENERAL + BPM + Controles + Navegación -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- Fila 2: UN SOLO PLAY GENERAL + Navegación rápida (siempre visible); controles extra plegables en celular -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" id="guided-unified-play-btn" class="btn ${isBackingOn ? 'btn-stop' : 'btn-primary'} btn-compact">${playBtnLabel}</button>
-                    <button type="button" id="guided-backing-toggle-btn" class="pill-toggle-btn ${guidedWithBackingTrack ? 'active' : ''}">
+                    <button type="button" id="guided-backing-toggle-btn" class="${hideExtraDetails ? 'hidden sm:inline-flex' : ''} pill-toggle-btn ${guidedWithBackingTrack ? 'active' : ''}">
                         🥁 Base ${guidedWithBackingTrack ? 'ON' : 'OFF'}
                     </button>
                     <button type="button" id="guided-melody-mute-btn" class="pill-toggle-btn ${typeof backingLayers === 'undefined' || backingLayers.melody ? 'active' : ''}" data-backing-layer="melody">
-                        ${typeof backingLayers === 'undefined' || backingLayers.melody ? '🎷 Guía (ON)' : '🔇 Guía (Mute)'}
+                        ${typeof backingLayers === 'undefined' || backingLayers.melody ? '🎷 Guía (ON)' : '🔇 Guía'}
                     </button>
-                    <button type="button" id="guided-alt-bars-btn" class="pill-toggle-btn ${typeof backingAlternateBars !== 'undefined' && backingAlternateBars ? 'active' : ''}" data-backing-alternate="1">
+                    <button type="button" id="guided-alt-bars-btn" class="${hideExtraDetails ? 'hidden sm:inline-flex' : ''} pill-toggle-btn ${typeof backingAlternateBars !== 'undefined' && backingAlternateBars ? 'active' : ''}" data-backing-alternate="1">
                         ${typeof backingAlternateBars !== 'undefined' && backingAlternateBars ? '🔁 1 sí / 1 no (ON)' : '🔁 1 sí / 1 no'}
                     </button>
-                    <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border theme-border text-xs">
+                    <div class="${hideExtraDetails ? 'hidden sm:inline-flex' : 'inline-flex'} items-center gap-1 px-1.5 py-0.5 rounded-lg border theme-border text-xs">
                         <button type="button" id="guided-bpm-minus" class="font-bold px-1 theme-heading">-5</button>
                         <span class="font-mono font-bold theme-heading">${targetBpm}</span>
                         <button type="button" id="guided-bpm-plus" class="font-bold px-1 theme-heading">+5</button>
                     </div>
-                    <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border theme-border text-xs">
+                    <div class="${hideExtraDetails ? 'hidden sm:inline-flex' : 'inline-flex'} items-center gap-1 px-2 py-1 rounded-lg border theme-border text-xs">
                         <select id="guided-timer-dur" class="bg-transparent text-xs font-bold theme-heading focus:outline-none cursor-pointer">
                             <option value="15" ${guidedTimerMinutes === 15 ? 'selected' : ''}>15m</option>
                             <option value="30" ${guidedTimerMinutes === 30 ? 'selected' : ''}>30m</option>
@@ -1003,19 +1012,19 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" id="guided-prev-btn" class="btn btn-secondary btn-compact" ${isVeryFirst ? 'disabled' : ''}>← Ant.</button>
                     <button type="button" id="guided-next-btn" class="btn btn-primary btn-compact">
-                        ${isVeryLast ? '✓ Finalizar Curso' : (isLastMicro ? 'Completar Lección (+100 XP) →' : 'Siguiente Paso (+25 XP) →')}
+                        ${isVeryLast ? '✓ Finalizar' : (isLastMicro ? 'Completar →' : 'Siguiente →')}
                     </button>
-                    <button type="button" id="guided-analytics-btn" class="btn btn-secondary btn-compact">📊 Progreso y DOFA</button>
-                    <button type="button" id="guided-toggle-map-btn" class="btn btn-secondary btn-compact">
+                    <button type="button" id="guided-analytics-btn" class="${hideExtraDetails ? 'hidden sm:inline-flex' : ''} btn btn-secondary btn-compact">📊 Progreso y DOFA</button>
+                    <button type="button" id="guided-toggle-map-btn" class="${hideExtraDetails ? 'hidden sm:inline-flex' : ''} btn btn-secondary btn-compact">
                         📋 ${guidedShowFullMap ? 'Ocultar Mapa' : 'Plan (24)'}
                     </button>
-                    <select id="guided-reset-select" class="p-1.5 text-xs font-semibold theme-select cursor-pointer" aria-label="Opciones de reinicio">
+                    <select id="guided-reset-select" class="${hideExtraDetails ? 'hidden sm:inline-block' : ''} p-1.5 text-xs font-semibold theme-select cursor-pointer" aria-label="Opciones de reinicio">
                         <option value="">↺ Reiniciar...</option>
                         <option value="lesson">↺ Reiniciar Lección ${lesson.num}</option>
                         <option value="level">↺ Reiniciar ${lesson.level.split('·')[0].trim()}</option>
                         <option value="all">↺ Reiniciar Todo</option>
                     </select>
-                    <button type="button" id="guided-exit-btn" class="btn btn-secondary btn-compact">Modo Libre</button>
+                    <button type="button" id="guided-exit-btn" class="${hideExtraDetails ? 'hidden sm:inline-flex' : ''} btn btn-secondary btn-compact">Modo Libre</button>
                 </div>
             </div>
 
@@ -1129,6 +1138,10 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
     `;
 
     // Wire controls
+    bar.querySelector('#guided-mobile-expand-btn')?.addEventListener('click', () => {
+        guidedMobileExpanded = !guidedMobileExpanded;
+        renderGuidedSessionBar(lesson, tune, targetBpm);
+    });
     bar.querySelector('#guided-unified-play-btn')?.addEventListener('click', triggerUnifiedGuidedPlay);
     bar.querySelector('#guided-backing-toggle-btn')?.addEventListener('click', () => {
         guidedWithBackingTrack = !guidedWithBackingTrack;
