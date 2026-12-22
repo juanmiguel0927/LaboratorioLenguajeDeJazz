@@ -283,6 +283,14 @@
         </footer>
     </div>
 
+    <!-- Barra inferior compacta exclusiva para celular: Play/Detener, Guía y Continuar siempre visibles junto a la partitura -->
+    <div id="mobile-play-dock" class="mobile-play-dock hidden no-print" role="region" aria-label="Controles rápidos de práctica">
+        <button type="button" id="mobile-dock-play" class="btn btn-primary btn-compact flex-1">▶️ Play</button>
+        <button type="button" id="mobile-dock-guide" class="pill-toggle-btn active">🎷 Guía</button>
+        <button type="button" id="mobile-dock-prev" class="btn btn-secondary btn-compact">← Ant.</button>
+        <button type="button" id="mobile-dock-next" class="btn btn-primary btn-compact">Sig. →</button>
+    </div>
+
     <!-- Modal de Bienvenida: Práctica Guiada o Práctica Libre -->
     <div id="welcome-mode-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title">
         <div class="modal-content max-w-2xl">

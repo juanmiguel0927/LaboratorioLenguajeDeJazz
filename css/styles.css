@@ -1281,3 +1281,36 @@ html[data-theme="dark"] .note-role-altered {
     background: #F43F5E;
     box-shadow: 0 0 6px rgba(244, 63, 94, 0.85);
 }
+
+/* --- Ultra-Compact Bottom Floating Dock for Mobile (<768px) --- */
+.mobile-play-dock {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.5rem 0.65rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-panel);
+    border-top: 2px solid var(--accent-gold);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.22);
+}
+
+.mobile-play-dock.hidden {
+    display: none !important;
+}
+
+@media (min-width: 768px) {
+    .mobile-play-dock {
+        display: none !important;
+    }
+}
+
+@media (max-width: 767px) {
+    body.has-mobile-dock {
+        padding-bottom: 4.5rem;
+    }
+}

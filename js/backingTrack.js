@@ -551,6 +551,7 @@ async function togglePracticeRecording() {
         practiceRecorder.stop();
         practiceIsRecording = false;
         updateBackingButtonsUI();
+        if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
         return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -618,6 +619,7 @@ async function toggleBackingTrack() {
             Tone.Transport.stop();
         }
         updateBackingButtonsUI();
+        if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
         return;
     }
 
@@ -646,6 +648,8 @@ async function toggleBackingTrack() {
     backingLoop.start(0);
     backingRunning = true;
     updateBackingButtonsUI();
+    if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
+    if (typeof scrollToActiveScoreOnMobile === 'function') scrollToActiveScoreOnMobile();
 }
 
 function setBackingStyle(style) {

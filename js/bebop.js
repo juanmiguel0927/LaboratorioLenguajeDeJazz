@@ -51,6 +51,7 @@ function stopBebopPlaybackNow() {
         playBtn.classList.remove('btn-stop');
         playBtn.classList.add('btn-primary');
     }
+    if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
 }
 
 function bebopAbortableSleep(ms) {
@@ -924,6 +925,8 @@ async function playBebopBars(leadBars, options = {}) {
         playBtn.classList.remove('btn-primary');
         playBtn.classList.add('btn-stop');
     }
+    if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
+    if (typeof scrollToActiveScoreOnMobile === 'function') scrollToActiveScoreOnMobile();
 
     try {
         if (typeof backingCountInEnabled !== 'undefined' && backingCountInEnabled && typeof runCountIn4Beats === 'function') {

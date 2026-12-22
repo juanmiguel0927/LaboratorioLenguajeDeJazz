@@ -700,6 +700,55 @@ async function toggleGuidedApproachFullCycle() {
     }
 }
 
+function scrollToActiveScoreOnMobile() {
+    if (typeof window === 'undefined' || window.innerWidth >= 768) return;
+    const candidates = [
+        '#chord-scales-view:not(.hidden) #chord-scale-card',
+        '#chord-tones-view:not(.hidden) #chord-tones-card',
+        '#practice-lab-view:not(.hidden) #approach-card-container',
+        '#bebop-view:not(.hidden) #bebop-leadsheet-box',
+        '#repertoire-view:not(.hidden) #rep-lead-sheet-container',
+        '#ear-trainer-view:not(.hidden) #ear-trainer-notation-panel'
+    ];
+    for (const sel of candidates) {
+        const el = document.querySelector(sel);
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            break;
+        }
+    }
+}
+
+function syncMobilePlayDock() {
+    const dock = document.getElementById('mobile-play-dock');
+    if (!dock) return;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const isPlayingAny = (typeof backingRunning !== 'undefined' && backingRunning)
+        || (typeof bebopIsPlaying !== 'undefined' && bebopIsPlaying);
+    const showDock = isMobile && (guidedActive || isPlayingAny);
+
+    dock.classList.toggle('hidden', !showDock);
+    document.body.classList.toggle('has-mobile-dock', showDock);
+    if (!showDock) return;
+
+    const playBtn = document.getElementById('mobile-dock-play');
+    if (playBtn) {
+        playBtn.textContent = isPlayingAny ? '⏹️ Detener' : '▶️ Play';
+        playBtn.classList.toggle('btn-stop', isPlayingAny);
+        playBtn.classList.toggle('btn-primary', !isPlayingAny);
+    }
+    const guideBtn = document.getElementById('mobile-dock-guide');
+    if (guideBtn) {
+        const gOn = typeof backingLayers === 'undefined' || backingLayers.melody;
+        guideBtn.classList.toggle('active', gOn);
+        guideBtn.textContent = gOn ? '🎷 Guía' : '🔇 Mute';
+    }
+    const prevBtn = document.getElementById('mobile-dock-prev');
+    const nextBtn = document.getElementById('mobile-dock-next');
+    if (prevBtn) prevBtn.classList.toggle('hidden', !guidedActive);
+    if (nextBtn) nextBtn.classList.toggle('hidden', !guidedActive);
+}
+
 async function triggerUnifiedGuidedPlay() {
     if (!isAudioReady && typeof initializeAudio === 'function') {
         await initializeAudio();
@@ -745,6 +794,8 @@ async function triggerUnifiedGuidedPlay() {
 
     setTimeout(() => {
         renderGuidedSessionBar(lesson, tune, guidedCustomBpm || tune.tempo || 120);
+        syncMobilePlayDock();
+        scrollToActiveScoreOnMobile();
     }, 80);
 }
 
@@ -1250,6 +1301,7 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
             applyGuidedLesson(parseInt(btn.dataset.lessonJump, 10), 0);
         });
     });
+    syncMobilePlayDock();
 }
 
 function setupGuidedModeControls() {
@@ -1266,4 +1318,35 @@ function setupGuidedModeControls() {
     });
 
     document.getElementById('guided-mode-header-btn')?.addEventListener('click', openWelcomeModeModal);
+
+    // Wire Mobile Floating Bottom Dock (Play/Stop, Guía, Ant., Siguiente)
+    document.getElementById('mobile-dock-play')?.addEventListener('click', () => {
+        if (guidedActive) {
+            triggerUnifiedGuidedPlay();
+        } else if (document.getElementById('tab-bebop')?.classList.contains('active')) {
+            document.getElementById('bebop-sticky-play-btn')?.click();
+        } else if (typeof toggleBackingTrack === 'function') {
+            toggleBackingTrack();
+        }
+    });
+    document.getElementById('mobile-dock-guide')?.addEventListener('click', () => {
+        if (typeof toggleBackingLayer === 'function') toggleBackingLayer('melody');
+        syncMobilePlayDock();
+        if (guidedActive) {
+            const l = GUIDED_CURRICULUM[guidedLessonIndex];
+            const t = REPERTOIRE_TUNES.find(x => x.id === l.tuneId) || REPERTOIRE_TUNES[0];
+            renderGuidedSessionBar(l, t, guidedCustomBpm || t.tempo || 120);
+        }
+    });
+    document.getElementById('mobile-dock-prev')?.addEventListener('click', () => {
+        if (!guidedActive) return;
+        if (guidedMicroStep > 0) applyGuidedLesson(guidedLessonIndex, guidedMicroStep - 1);
+        else if (guidedLessonIndex > 0) applyGuidedLesson(guidedLessonIndex - 1, 5);
+    });
+    document.getElementById('mobile-dock-next')?.addEventListener('click', () => {
+        if (guidedActive) advanceGuidedMicroStep();
+    });
+    if (typeof window !== 'undefined') {
+        window.addEventListener('resize', syncMobilePlayDock);
+    }
 }
