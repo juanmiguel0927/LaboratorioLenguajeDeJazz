@@ -158,11 +158,9 @@ function assignOrganicGuitarFingering(playedMap) {
 function getFretboardReadOffset(instrument) {
     // Guitarra: transpositor de 8.ª (se escribe 1 octava arriba de lo que suena: +12 st)
     if (instrument === 'guitar') return 12;
-    // Requinto: afinado +5 st arriba de la guitarra; cuando el pentagrama está en modo Requinto (+7 st),
-    // lee exactamente en la misma posición de clave de sol que la guitarra (+12 - 5 = +7 st).
-    if (instrument === 'requinto') {
-        return (typeof currentInstrument !== 'undefined' && currentInstrument === 'Requinto') ? 7 : 0;
-    }
+    // Requinto: afinado +5 st arriba de la guitarra -> su partitura se transpone -5 st (4.ª abajo),
+    // por lo que cada cuerda/traste se lee +7 st arriba de su altura real (+12 - 5 = +7 st)!
+    if (instrument === 'requinto') return 7;
     return 0;
 }
 
@@ -174,7 +172,7 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
     const fMin = Math.max(1, zone.minFret);
     const fMax = zone.maxFret;
     const readOffset = getFretboardReadOffset(instrument);
-    const staffShift = (instrument === 'requinto' && typeof currentInstrument !== 'undefined' && currentInstrument === 'Requinto') ? 7 : 0;
+    const staffShift = (instrument === 'requinto') ? -5 : 0;
 
     let lastStrIdx = 3;
     concertNotes.forEach((n, idx) => {
@@ -206,6 +204,9 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
             const key = `${best.str.num}-${best.f}`;
             const lbl = degreeLabels[idx] || '';
             const concertPc = ((getMidiFromNoteName(n) % 12) + 12) % 12;
+            const writtenNoteName = staffShift !== 0
+                ? formatNoteName(`${MIDI_TO_FLAT[targetWrittenPc]}4`, namingMode, false)
+                : formatNoteName(n, namingMode, false);
             const role = (typeof getHarmonicRoleForLabel === 'function')
                 ? getHarmonicRoleForLabel(lbl)
                 : (targetPcs.has(concertPc) ? 'target' : 'chord');
@@ -213,7 +214,7 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
                 strNum: best.str.num,
                 fret: best.f,
                 finger: '1',
-                noteName: formatNoteName(n, namingMode, false),
+                noteName: writtenNoteName,
                 label: lbl,
                 isTarget: targetPcs.has(concertPc) || idx === concertNotes.length - 1,
                 role
@@ -253,14 +254,17 @@ function renderFretboardWidget(container, options = {}) {
     const playedPositions = pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode, instrument);
     const playedPcs = new Set(concertNotes.filter(n => typeof n === 'string').map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
 
-    // 2. Background scale pitch classes (translucent / muted for harmonic context!)
+    // 2. Background scale pitch classes (in WRITTEN pitch for Requinto so scale dots match the transposed staff!)
     const scalePcNames = new Map();
+    const bgShift = (instrument === 'requinto') ? -5 : 0;
     const bgSources = scaleNotes.length ? scaleNotes : concertNotes;
     bgSources.forEach(n => {
         if (!n || typeof n !== 'string') return;
-        const pc = ((getMidiFromNoteName(n) % 12) + 12) % 12;
-        if (!scalePcNames.has(pc)) {
-            scalePcNames.set(pc, formatNoteName(n, namingMode, false));
+        const wPc = (((getMidiFromNoteName(n) + bgShift) % 12) + 12) % 12;
+        if (!scalePcNames.has(wPc)) {
+            scalePcNames.set(wPc, bgShift !== 0
+                ? formatNoteName(`${MIDI_TO_FLAT[wPc]}4`, namingMode, false)
+                : formatNoteName(n, namingMode, false));
         }
     });
 
@@ -275,9 +279,10 @@ function renderFretboardWidget(container, options = {}) {
         // Optional narrow Open-String gutter OUTSIDE the ivory nut (shows open string ONLY as possible/optional!)
         const openPc = ((str.openMidi % 12) + 12) % 12;
         const openWrittenMidi = str.openMidi + readOffset;
+        const openWrittenPc = ((openWrittenMidi % 12) + 12) % 12;
         const openNoteSharp = `${MIDI_TO_SHARP[openPc]}${Math.floor(str.openMidi / 12) - 1}`;
         const openIsPlayed = playedPcs.has(openPc);
-        const openScaleName = scalePcNames.get(openPc);
+        const openScaleName = scalePcNames.get(openWrittenPc);
         let openGutterHtml = '';
         if (showOpenGutter) {
             const openBtn = openIsPlayed
@@ -293,9 +298,10 @@ function renderFretboardWidget(container, options = {}) {
             const midi = str.openMidi + f;
             const writtenMidi = midi + readOffset;
             const pc = ((midi % 12) + 12) % 12;
+            const writtenPc = ((writtenMidi % 12) + 12) % 12;
             const posKey = `${str.num}-${f}`;
             const playedInfo = playedPositions.get(posKey);
-            const scaleBgName = scalePcNames.get(pc);
+            const scaleBgName = scalePcNames.get(writtenPc);
             const finger = computeFingerForFret(f, zone);
             const concertNameSharp = `${MIDI_TO_SHARP[pc]}${Math.floor(midi / 12) - 1}`;
             const concertNameFlat = `${MIDI_TO_FLAT[pc]}${Math.floor(midi / 12) - 1}`;
@@ -467,7 +473,26 @@ function mountInstrumentVisualizer(cardEl, options = {}) {
 
     switcher.querySelectorAll('[data-vis-inst]').forEach(btn => {
         btn.addEventListener('click', () => {
-            activeVisualInstrument = btn.dataset.visInst || 'piano';
+            const nextVis = btn.dataset.visInst || 'piano';
+            activeVisualInstrument = nextVis;
+
+            // Auto-transpose the staff to Requinto (-5 st) when selecting Requinto, and restore Concert C when switching back to Piano/Guitar!
+            const instSel = document.getElementById('instrument-selector');
+            if (nextVis === 'requinto' && typeof currentInstrument !== 'undefined' && currentInstrument !== 'Requinto') {
+                currentInstrument = 'Requinto';
+                if (instSel) instSel.value = 'Requinto';
+                if (typeof refreshAllNotationViews === 'function') {
+                    refreshAllNotationViews();
+                    return;
+                }
+            } else if ((nextVis === 'piano' || nextVis === 'guitar') && typeof currentInstrument !== 'undefined' && currentInstrument === 'Requinto') {
+                currentInstrument = 'C';
+                if (instSel) instSel.value = 'C';
+                if (typeof refreshAllNotationViews === 'function') {
+                    refreshAllNotationViews();
+                    return;
+                }
+            }
             rerenderSelf();
         });
     });

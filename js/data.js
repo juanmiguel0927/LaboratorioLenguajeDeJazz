@@ -42,7 +42,7 @@ const INSTRUMENT_TRANSPOSITIONS = {
     'Requinto': {
         name: 'Requinto (Afinación A–D–G–C–E–A · Transpositor +5 st)',
         short: 'Requinto',
-        semitones: 7, // Suena una 4.ª justa arriba (+5 st) sobre guitarra (8.ª abajo): lectura +12 - 5 = +7 st (C4 suena -> G4 escrito en 2.ª línea)
+        semitones: -5, // Suena 4.ª justa (+5 st) arriba de la guitarra -> se escribe 4.ª justa abajo (-5 st) para sonar igual que Guitarra/Piano!
         clef: 'treble',
         minMidi: 52, // E3 escrito (6.ª cuerda al aire A2 real)
         maxMidi: 88
