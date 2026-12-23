@@ -363,9 +363,17 @@ function switchTab(tab) {
     });
 
     // Show shared harmony/metronome panel on Escalas, Tonos y Combinaciones, Aproximaciones, Bebop, and Repertorio
+    document.body.classList.toggle('tab-bebop-active', tab === 'bebop');
+    document.body.classList.toggle('tab-repertoire-active', tab === 'repertoire');
     const sharedConfig = document.getElementById('control-panel-tour');
     if (sharedConfig) {
         sharedConfig.style.display = tab === 'ear-trainer' ? 'none' : 'block';
+        const cfgTitle = sharedConfig.querySelector('#config-accordion-btn > span:first-child');
+        if (cfgTitle) {
+            cfgTitle.textContent = (tab === 'bebop' || tab === 'repertoire')
+                ? '⚙️ Instrumento, Nomenclatura y Sonido'
+                : '⚙️ Armonía, Instrumento, Nomenclatura y Metrónomo';
+        }
     }
     const progContainer = document.getElementById('progression-view-container');
     if (progContainer) {

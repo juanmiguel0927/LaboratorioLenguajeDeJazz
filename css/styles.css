@@ -1576,3 +1576,49 @@ body.desktop-score-fullscreen .app-shell {
     color: rgba(255, 255, 255, 0.2);
     font-size: 0.7rem;
 }
+
+/* Highlight ALL active phrase/scale notes softly on the Piano keyboard */
+.white-key.key-in-phrase {
+    background-image: linear-gradient(to bottom, #E0F2FE, #BAE6FD);
+    border-color: #38BDF8;
+}
+.black-key.key-in-phrase {
+    background-image: linear-gradient(to bottom, #0284C7, #0369A1);
+    border-color: #38BDF8;
+}
+[data-theme="dark"] .white-key.key-in-phrase {
+    background-image: linear-gradient(to bottom, #7DD3FC, #38BDF8);
+}
+[data-theme="dark"] .black-key.key-in-phrase {
+    background-image: linear-gradient(to bottom, #0EA5E9, #0369A1);
+}
+
+/* Hide redundant single-chord harmony/tempo/backing controls in shared panel when on Bebop or Repertorio */
+body.tab-bebop-active #control-panel-tour #mode-tour,
+body.tab-bebop-active #control-panel-tour #progression-type-tour,
+body.tab-bebop-active #control-panel-tour #tonality-tour,
+body.tab-bebop-active #control-panel-tour #root-tour,
+body.tab-bebop-active #control-panel-tour #chord-tour,
+body.tab-bebop-active #control-panel-tour #scale-tour,
+body.tab-bebop-active #control-panel-tour #metronome-controls-tour,
+body.tab-bebop-active #control-panel-tour #shared-backing-play-btn,
+body.tab-bebop-active #control-panel-tour #shared-backing-style,
+body.tab-bebop-active #control-panel-tour [data-backing-layer],
+body.tab-bebop-active #control-panel-tour #progression-play-btn-container,
+body.tab-repertoire-active #control-panel-tour #mode-tour,
+body.tab-repertoire-active #control-panel-tour #progression-type-tour,
+body.tab-repertoire-active #control-panel-tour #tonality-tour,
+body.tab-repertoire-active #control-panel-tour #root-tour,
+body.tab-repertoire-active #control-panel-tour #chord-tour,
+body.tab-repertoire-active #control-panel-tour #scale-tour,
+body.tab-repertoire-active #control-panel-tour #metronome-controls-tour,
+body.tab-repertoire-active #control-panel-tour #shared-backing-play-btn,
+body.tab-repertoire-active #control-panel-tour #shared-backing-style,
+body.tab-repertoire-active #control-panel-tour [data-backing-layer],
+body.tab-repertoire-active #control-panel-tour #progression-play-btn-container {
+    display: none !important;
+}
+body.tab-bebop-active #control-panel-tour .border-t,
+body.tab-repertoire-active #control-panel-tour .border-t {
+    display: none !important;
+}

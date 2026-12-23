@@ -247,6 +247,13 @@ function triggerBackingStep(time) {
 
     if (source === 'repertoire' && typeof repLeadSheetCache !== 'undefined' && repLeadSheetCache[visualBarIdx]) {
         const lsBar = repLeadSheetCache[visualBarIdx];
+        if (step === 0) {
+            Tone.Draw.schedule(() => {
+                if (typeof window !== 'undefined' && typeof window._repSyncVisualizerForBar === 'function') {
+                    window._repSyncVisualizerForBar(visualBarIdx);
+                }
+            }, time);
+        }
         if (lsBar.resourceType === 'scales' && lsBar.subdivision === '16n') {
             const notesOnly = lsBar.events.filter(e => e.type === 'note');
             const idx1 = step * 2;
@@ -256,6 +263,9 @@ function triggerBackingStep(time) {
                 triggerLeadNote(notesOnly[idx1].concertNote, notesOnly[idx1].duration || '16n', time, 0.8);
                 Tone.Draw.schedule(() => {
                     if (typeof flashLeadSheetNote === 'function') flashLeadSheetNote(visualBarIdx, step, sixteenthMs);
+                    if (typeof window !== 'undefined' && typeof window._repFlashVisualizerNote === 'function') {
+                        window._repFlashVisualizerNote(notesOnly[idx1].concertNote, sixteenthMs);
+                    }
                 }, time);
             }
             if (notesOnly[idx2]) {
@@ -270,6 +280,9 @@ function triggerBackingStep(time) {
                     }
                     if (melodyAllowedThisBar && typeof flashLeadSheetNote === 'function') {
                         flashLeadSheetNote(visualBarIdx, step + 0.5, sixteenthMs);
+                    }
+                    if (melodyAllowedThisBar && notesOnly[idx2].concertNote && typeof window !== 'undefined' && typeof window._repFlashVisualizerNote === 'function') {
+                        window._repFlashVisualizerNote(notesOnly[idx2].concertNote, sixteenthMs);
                     }
                 }, halfTime);
             }
@@ -287,6 +300,9 @@ function triggerBackingStep(time) {
                         Tone.Draw.schedule(() => {
                             if (typeof updateLeadSheetPlayhead === 'function') updateLeadSheetPlayhead(visualBarIdx, tev.startSlot ?? (step + k * 0.67), stepsPerBar);
                             if (typeof flashLeadSheetNote === 'function') flashLeadSheetNote(visualBarIdx, tev.startSlot ?? (step + k * 0.67), tripMs);
+                            if (typeof window !== 'undefined' && typeof window._repFlashVisualizerNote === 'function') {
+                                window._repFlashVisualizerNote(tev.concertNote, tripMs);
+                            }
                         }, tt);
                     }
                 });
@@ -297,6 +313,9 @@ function triggerBackingStep(time) {
                     Tone.Draw.schedule(() => {
                         if (typeof flashLeadSheetNote === 'function') {
                             flashLeadSheetNote(visualBarIdx, step, Math.round(eighthSec * 950));
+                        }
+                        if (typeof window !== 'undefined' && typeof window._repFlashVisualizerNote === 'function') {
+                            window._repFlashVisualizerNote(matchingEv.concertNote, Math.round(eighthSec * 950));
                         }
                     }, t);
                 }

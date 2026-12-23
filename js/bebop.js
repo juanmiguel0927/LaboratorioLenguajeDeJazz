@@ -30,6 +30,7 @@ let bebopSleepResolve = null;
 let bebopCustomBpm = null;       // null = tune's exact original BPM, or user-adjusted BPM
 let bebopVariationSeed = 0;      // Incremented by "Nueva Variación" in Step C (Tema Completo)
 let bebopPhraseSeeds = {};       // Per-4-bar-phrase regeneration seeds { [phraseIdx]: n }
+let bebopStepNoteIdx = -1;       // Manual note-by-note step cursor across barsToRender
 
 function stopBebopPlaybackNow() {
     bebopStopFlag = true;
@@ -1454,6 +1455,9 @@ async function playBebopBars(leadBars, options = {}) {
                 if (!lb) continue;
 
                 if (typeof highlightLeadSheetBar === 'function') highlightLeadSheetBar(bIdx);
+                if (typeof window !== 'undefined' && typeof window._bebopSyncVisualizerForBar === 'function') {
+                    window._bebopSyncVisualizerForBar(bIdx);
+                }
                 const barCounter = document.getElementById('bebop-live-bar-indicator');
                 if (barCounter) {
                     const passLbl = totalPasses > 1
@@ -1991,6 +1995,10 @@ function renderBebopView() {
                         <button type="button" id="bebop-sticky-play-btn" class="btn ${bebopIsPlaying ? 'btn-stop' : 'btn-primary'} btn-compact">
                             ${bebopIsPlaying ? '⏹️ Detener' : '▶️ Play'}
                         </button>
+                        <div class="inline-flex items-center gap-0.5">
+                            <button type="button" id="bebop-step-prev-btn" class="pill-toggle-btn text-[11px] py-0.5 px-2" title="Retroceder 1 nota (Paso a paso)">⏮ Nota</button>
+                            <button type="button" id="bebop-step-next-btn" class="pill-toggle-btn text-[11px] py-0.5 px-2" title="Avanzar 1 nota (Paso a paso)">Nota ⏭</button>
+                        </div>
                         <button type="button" class="pill-toggle-btn ${typeof backingLayers === 'undefined' || backingLayers.chords ? 'active' : ''}" data-backing-layer="chords">🎹 Acordes</button>
                         <button type="button" class="pill-toggle-btn ${typeof backingLayers === 'undefined' || backingLayers.bass ? 'active' : ''}" data-backing-layer="bass">🎸 Bajo</button>
                         <button type="button" class="pill-toggle-btn ${typeof backingLayers === 'undefined' || backingLayers.drums ? 'active' : ''}" data-backing-layer="drums">🥁 Bat.</button>
@@ -2105,9 +2113,13 @@ function renderBebopView() {
 
     // Helper: mounts Piano + Guitarra + Requinto visualizers synced to the active Bebop bar!
     const mainCard = rootEl.querySelector('#bebop-main-card');
+    let lastMountedBebopBar = -1;
     const mountBebopVisualizersForBar = (barIdx = 0) => {
         if (!mainCard || !barsToRender.length) return;
-        const barObj = barsToRender[Math.max(0, Math.min(barsToRender.length - 1, barIdx))] || barsToRender[0];
+        const clampedIdx = Math.max(0, Math.min(barsToRender.length - 1, barIdx));
+        if (clampedIdx === lastMountedBebopBar && mainCard.querySelector('.piano-key')) return;
+        lastMountedBebopBar = clampedIdx;
+        const barObj = barsToRender[clampedIdx] || barsToRender[0];
         const noteEvents = (barObj.events || []).filter(e => e.type === 'note' && e.concertNote);
         const activeConcertNotes = noteEvents.map(e => e.concertNote);
         const targetConcertNotes = noteEvents.filter(e => e.isTarget).map(e => e.concertNote);
@@ -2120,6 +2132,7 @@ function renderBebopView() {
 
         const pianoEl = mainCard.querySelector('.piano-container');
         if (pianoEl && typeof createPiano === 'function') {
+            pianoEl.innerHTML = '';
             createPiano(pianoEl);
             if (typeof paintPianoHarmonicRoles === 'function') {
                 paintPianoHarmonicRoles(pianoEl, activeConcertNotes, degreeLabels);
@@ -2134,6 +2147,56 @@ function renderBebopView() {
             });
         }
     };
+    if (typeof window !== 'undefined') {
+        window._bebopSyncVisualizerForBar = mountBebopVisualizersForBar;
+    }
+
+    // Flat list of all playable notes across barsToRender for manual Step-by-Step ("Paso a Paso")
+    const flatBebopNotes = [];
+    barsToRender.forEach((lb, bIdx) => {
+        (lb.events || []).forEach((ev, evIdx) => {
+            if (ev.type === 'note' && ev.concertNote) {
+                flatBebopNotes.push({
+                    barIdx: bIdx,
+                    slotVal: ev.startSlot !== undefined ? ev.startSlot : evIdx,
+                    concertNote: ev.concertNote,
+                    isTarget: ev.isTarget
+                });
+            }
+        });
+    });
+    bebopStepNoteIdx = -1;
+
+    const triggerBebopStep = async (delta) => {
+        if (!flatBebopNotes.length) return;
+        stopBebopPlaybackNow();
+        if (!isAudioReady && typeof initializeAudio === 'function') await initializeAudio();
+        if (bebopStepNoteIdx < 0) {
+            bebopStepNoteIdx = delta > 0 ? 0 : flatBebopNotes.length - 1;
+        } else {
+            bebopStepNoteIdx = (bebopStepNoteIdx + delta + flatBebopNotes.length) % flatBebopNotes.length;
+        }
+        const item = flatBebopNotes[bebopStepNoteIdx];
+        bebopActiveRepBar = item.barIdx;
+        if (typeof highlightLeadSheetBar === 'function') highlightLeadSheetBar(item.barIdx);
+        mountBebopVisualizersForBar(item.barIdx);
+        if (typeof updateLeadSheetPlayhead === 'function') updateLeadSheetPlayhead(item.barIdx, item.slotVal, 8);
+        if (typeof flashLeadSheetNote === 'function') flashLeadSheetNote(item.barIdx, item.slotVal, 480);
+        if (typeof triggerLeadNote === 'function') triggerLeadNote(item.concertNote, '4n', undefined, 0.9);
+        const ind = document.getElementById('bebop-live-bar-indicator');
+        if (ind) ind.textContent = `Compás #${item.barIdx + 1}/${barsToRender.length} · Nota ${bebopStepNoteIdx + 1}/${flatBebopNotes.length}`;
+        if (mainCard) {
+            const keyEl = mainCard.querySelector(`.piano-key[data-note="${item.concertNote}"]`)
+                || mainCard.querySelector(`.piano-key[data-note-flat="${item.concertNote}"]`);
+            if (keyEl) {
+                keyEl.classList.add('key-playing');
+                setTimeout(() => keyEl.classList.remove('key-playing'), 460);
+            }
+            if (typeof highlightFretboardNote === 'function') highlightFretboardNote(mainCard, item.concertNote, 460);
+        }
+    };
+    rootEl.querySelector('#bebop-step-prev-btn')?.addEventListener('click', () => triggerBebopStep(-1));
+    rootEl.querySelector('#bebop-step-next-btn')?.addEventListener('click', () => triggerBebopStep(1));
 
     // Render exact 4/4 Lead Sheet (both for Steps A/B and Full Tune Step C!) with always-visible playhead!
     const lsBox = rootEl.querySelector('#bebop-leadsheet-box');

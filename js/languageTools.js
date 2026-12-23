@@ -29,14 +29,18 @@ function getHarmonicRoleForLabel(label) {
 function paintPianoHarmonicRoles(pianoContainer, concertNotes, labels) {
     if (!pianoContainer || !Array.isArray(concertNotes)) return;
     pianoContainer.querySelectorAll('.piano-key').forEach(k => {
-        k.classList.remove('key-role-guide', 'key-role-altered');
+        k.classList.remove('key-in-phrase', 'key-role-guide', 'key-role-altered');
     });
     concertNotes.forEach((n, idx) => {
-        const role = getHarmonicRoleForLabel(labels[idx]);
-        if (role === 'chord') return;
+        if (!n) return;
         const key = pianoContainer.querySelector(`[data-note="${n}"]`) ||
                     pianoContainer.querySelector(`[data-note-flat="${n}"]`);
-        if (key) key.classList.add(role === 'guide' ? 'key-role-guide' : 'key-role-altered');
+        if (!key) return;
+        key.classList.add('key-in-phrase');
+        const role = getHarmonicRoleForLabel(labels && labels[idx]);
+        if (role !== 'chord') {
+            key.classList.add(role === 'guide' ? 'key-role-guide' : 'key-role-altered');
+        }
     });
 }
 

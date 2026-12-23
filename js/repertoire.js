@@ -41,6 +41,7 @@ let repLeadSheetCache = [];           // Cached leadSheetBars for real-time play
 let repPlaybackOrder = [];            // Expanded bar index order obeying ||: :|| and 1./2. endings!
 let repIsPlayingForm = false;
 let repStopFormFlag = false;
+let repStepNoteIdx = -1;              // Manual note-by-note step cursor across repLeadSheetCache
 
 // Toggleable visual guide layers on Lead Sheet (persisted in localStorage)
 let repDisplayOptions = {
@@ -756,8 +757,11 @@ function renderRepertoireView() {
                             <button type="button" class="pill-toggle-btn ${repDisplayOptions.showIntervals ? 'active' : ''}" data-lead-display="showIntervals">Intervalos</button>
                             <button type="button" class="pill-toggle-btn ${repDisplayOptions.showResource ? 'active' : ''}" data-lead-display="showResource">Recurso</button>
                             <button type="button" class="pill-toggle-btn ${repDisplayOptions.showPlayhead ? 'active' : ''}" data-lead-display="showPlayhead">Cursor</button>
+                            <span class="mx-0.5 opacity-40">|</span>
+                            <button type="button" id="rep-step-prev-btn" class="pill-toggle-btn text-[11px] py-0.5 px-2" title="Retroceder 1 nota (Paso a paso)">⏮ Nota</button>
+                            <button type="button" id="rep-step-next-btn" class="pill-toggle-btn text-[11px] py-0.5 px-2" title="Avanzar 1 nota (Paso a paso)">Nota ⏭</button>
                         </div>
-                        <span class="text-[11px] theme-muted">Compás activo: <strong class="theme-heading">#${selectedRepBarIndex + 1}</strong> (clic en cualquier compás para iniciar desde ahí)</span>
+                        <span id="rep-live-bar-status" class="text-[11px] theme-muted">Compás activo: <strong class="theme-heading">#${selectedRepBarIndex + 1}</strong> (clic en cualquier compás para iniciar desde ahí)</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border theme-border bg-amber-500/5">
                         <span class="font-bold theme-heading">🎯 Contenidos aplicados:</span>
@@ -782,6 +786,10 @@ function renderRepertoireView() {
                     </div>
                     <div class="notation-panel space-y-2">
                         <div id="rep-lead-sheet-container" class="lead-sheet-wrapper"></div>
+                    </div>
+                    <!-- Visualizador Unificado en Repertorio: Piano / Guitarra / Requinto sincronizado con el compás activo -->
+                    <div id="rep-leadsheet-visualizer-card" class="space-y-2 pt-2 border-t theme-border">
+                        <div class="piano-container"></div>
                     </div>
                 ` : `
                     <div class="rep-chart-grid" id="rep-chart-grid">
@@ -890,6 +898,103 @@ function renderRepertoireView() {
             }
         });
     }
+
+    // Unified Piano / Guitar / Requinto visualizer directly under Repertoire Lead Sheet + live bar sync!
+    const repVisCard = rootEl.querySelector('#rep-leadsheet-visualizer-card');
+    let lastRepVisBar = -1;
+    const mountRepVisualizersForBar = (barIdx = 0) => {
+        if (!repVisCard || !repLeadSheetCache.length) return;
+        const clamped = Math.max(0, Math.min(repLeadSheetCache.length - 1, barIdx));
+        if (clamped === lastRepVisBar && repVisCard.querySelector('.piano-key')) return;
+        lastRepVisBar = clamped;
+        const lsBar = repLeadSheetCache[clamped] || repLeadSheetCache[0];
+        const noteEvs = (lsBar.events || []).filter(e => e.type === 'note' && e.concertNote);
+        const concertNotes = noteEvs.map(e => e.concertNote);
+        const targetNotes = noteEvs.filter(e => e.isTarget).map(e => e.concertNote);
+        const degreeLabels = noteEvs.map(e => e.degreeLabel || '');
+        const scKey = (lsBar.bar && lsBar.bar.scaleType) || 'mixolydian';
+        const chRoot = (lsBar.bar && lsBar.bar.root) || 'C';
+        const fullScaleNotes = (typeof SCALE_FORMULAS !== 'undefined' && SCALE_FORMULAS[scKey] && typeof buildScale === 'function')
+            ? buildScale(chRoot, SCALE_FORMULAS[scKey].intervals, 4)
+            : concertNotes;
+
+        const pEl = repVisCard.querySelector('.piano-container');
+        if (pEl && typeof createPiano === 'function') {
+            pEl.innerHTML = '';
+            createPiano(pEl);
+            if (typeof paintPianoHarmonicRoles === 'function') {
+                paintPianoHarmonicRoles(pEl, concertNotes, degreeLabels);
+            }
+        }
+        if (typeof mountInstrumentVisualizer === 'function') {
+            mountInstrumentVisualizer(repVisCard, {
+                concertNotes,
+                scaleNotes: fullScaleNotes,
+                degreeLabels,
+                targetNotes
+            });
+        }
+        const statusEl = document.getElementById('rep-live-bar-status');
+        if (statusEl && lsBar.bar) {
+            const trR = transposeChordRoot(lsBar.bar.root, inst.semitones);
+            statusEl.innerHTML = `Compás activo: <strong class="theme-heading">#${clamped + 1} (${formatChordName(trR, lsBar.bar.symbol, noteNamingMode)})</strong>`;
+        }
+    };
+    const flashRepVisualizerNote = (concertNote, durMs = 300) => {
+        if (!repVisCard || !concertNote) return;
+        const keyEl = repVisCard.querySelector(`.piano-key[data-note="${concertNote}"]`)
+            || repVisCard.querySelector(`.piano-key[data-note-flat="${concertNote}"]`);
+        if (keyEl) {
+            keyEl.classList.add('key-playing');
+            setTimeout(() => keyEl.classList.remove('key-playing'), Math.max(120, durMs));
+        }
+        if (typeof highlightFretboardNote === 'function') {
+            highlightFretboardNote(repVisCard, concertNote, durMs);
+        }
+    };
+    if (typeof window !== 'undefined') {
+        window._repSyncVisualizerForBar = mountRepVisualizersForBar;
+        window._repFlashVisualizerNote = flashRepVisualizerNote;
+    }
+    mountRepVisualizersForBar(selectedRepBarIndex);
+
+    // Step-by-Step ("Paso a Paso") note controls across Repertoire Lead Sheet
+    const flatRepNotes = [];
+    repLeadSheetCache.forEach((lb, bIdx) => {
+        (lb.events || []).forEach((ev, evIdx) => {
+            if (ev.type === 'note' && ev.concertNote) {
+                flatRepNotes.push({
+                    barIdx: bIdx,
+                    slotVal: ev.startSlot !== undefined ? ev.startSlot : evIdx,
+                    concertNote: ev.concertNote
+                });
+            }
+        });
+    });
+    repStepNoteIdx = -1;
+    const triggerRepStep = async (delta) => {
+        if (!flatRepNotes.length) return;
+        if (typeof backingRunning !== 'undefined' && backingRunning && typeof toggleBackingTrack === 'function') {
+            await toggleBackingTrack();
+        }
+        if (!isAudioReady && typeof initializeAudio === 'function') await initializeAudio();
+        if (repStepNoteIdx < 0) {
+            const firstInBar = flatRepNotes.findIndex(n => n.barIdx >= selectedRepBarIndex);
+            repStepNoteIdx = delta > 0 ? (firstInBar >= 0 ? firstInBar : 0) : flatRepNotes.length - 1;
+        } else {
+            repStepNoteIdx = (repStepNoteIdx + delta + flatRepNotes.length) % flatRepNotes.length;
+        }
+        const item = flatRepNotes[repStepNoteIdx];
+        selectedRepBarIndex = item.barIdx;
+        if (typeof highlightLeadSheetBar === 'function') highlightLeadSheetBar(item.barIdx);
+        mountRepVisualizersForBar(item.barIdx);
+        if (typeof updateLeadSheetPlayhead === 'function') updateLeadSheetPlayhead(item.barIdx, item.slotVal, 8);
+        if (typeof flashLeadSheetNote === 'function') flashLeadSheetNote(item.barIdx, item.slotVal, 480);
+        if (typeof triggerLeadNote === 'function') triggerLeadNote(item.concertNote, '4n', undefined, 0.9);
+        flashRepVisualizerNote(item.concertNote, 460);
+    };
+    rootEl.querySelector('#rep-step-prev-btn')?.addEventListener('click', () => triggerRepStep(-1));
+    rootEl.querySelector('#rep-step-next-btn')?.addEventListener('click', () => triggerRepStep(1));
 
     // Build and render optional 4-bar ii-V-I Cadence Warmup (12 keys, guide-tone voice-leading!)
     let iiViLeadBars = [];
