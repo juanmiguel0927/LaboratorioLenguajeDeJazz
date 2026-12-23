@@ -333,6 +333,75 @@ function updateFavoritesDropdownLabel() {
 }
 
 let freeModeWithBacking = true;
+let visualBeatCounterEnabled = true;
+try {
+    if (localStorage.getItem('jazzLabBeatCounter') === 'false') visualBeatCounterEnabled = false;
+} catch (_) { /* ignore */ }
+
+function getActiveBeatsPerBar() {
+    if (typeof backingStyle !== 'undefined' && backingStyle === 'waltz') return 3;
+    if (typeof currentTimeSignature !== 'undefined' && currentTimeSignature === '3/4') return 3;
+    const isRep = document.getElementById('tab-repertoire')?.classList.contains('active');
+    if (isRep && typeof getSelectedTune === 'function') {
+        const t = getSelectedTune();
+        if (t && t.timeSig) {
+            const num = parseInt(String(t.timeSig).split('/')[0], 10);
+            if (num >= 2 && num <= 7) return num;
+        }
+    }
+    return 4;
+}
+
+function renderVisualBeatCounter(activeBeat = 0, totalBeats = null, metaLabel = '') {
+    const bar = document.getElementById('visual-beat-counter-bar');
+    const toggleBtn = document.getElementById('beat-counter-toggle-btn');
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('active-toggle', visualBeatCounterEnabled);
+        toggleBtn.textContent = visualBeatCounterEnabled ? '⏱️ Conteo ON' : '⏱️ Conteo OFF';
+    }
+    if (!bar) return;
+    if (!visualBeatCounterEnabled) {
+        bar.classList.add('hidden');
+        return;
+    }
+
+    const beats = Math.max(2, Math.min(7, totalBeats || getActiveBeatsPerBar()));
+    bar.classList.remove('hidden');
+
+    // Only rebuild pills when total beats changes (zero DOM thrashing during playback!)
+    if (parseInt(bar.dataset.totalBeats || '0', 10) !== beats) {
+        bar.dataset.totalBeats = String(beats);
+        bar.innerHTML = `
+            <span class="text-[11px] font-extrabold uppercase tracking-wider theme-muted">Tiempos (${beats}/4):</span>
+            <div class="visual-beat-dots">
+                ${Array.from({ length: beats }, (_, i) => `
+                    <span class="beat-dot ${i === 0 ? 'beat-dot-one' : ''}" data-beat-num="${i + 1}">${i + 1}</span>
+                `).join('')}
+            </div>
+            <span class="visual-beat-meta" id="visual-beat-meta-txt"></span>
+        `;
+    }
+
+    bar.querySelectorAll('.beat-dot').forEach(dot => {
+        const n = parseInt(dot.dataset.beatNum, 10);
+        dot.classList.toggle('active', n === activeBeat);
+    });
+    const metaEl = bar.querySelector('#visual-beat-meta-txt');
+    if (metaEl) {
+        metaEl.textContent = metaLabel || (activeBeat > 0 ? `Tiempo ${activeBeat}` : 'Listo');
+    }
+}
+
+function toggleVisualBeatCounter() {
+    visualBeatCounterEnabled = !visualBeatCounterEnabled;
+    try { localStorage.setItem('jazzLabBeatCounter', String(visualBeatCounterEnabled)); } catch (_) {}
+    renderVisualBeatCounter(0, getActiveBeatsPerBar(), '');
+}
+
+function syncCopyrightYear() {
+    const yearEl = document.getElementById('copyright-year');
+    if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+}
 
 async function triggerUnifiedFreePlay() {
     if (!isAudioReady && typeof initializeAudio === 'function') {
@@ -516,6 +585,7 @@ function switchTab(tab) {
         renderRepertoireView();
     }
     renderFreeModePlaybackBar();
+    renderVisualBeatCounter(0, getActiveBeatsPerBar(), '');
 }
 
 function updateRootNoteSelector(preserveCurrentValue = false) {
@@ -1398,9 +1468,14 @@ document.addEventListener('DOMContentLoaded', () => {
     initIntroScreen();
     registerServiceWorker();
 
-    // Auto-updating copyright year
-    const yearEl = document.getElementById('copyright-year');
-    if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+    // Auto-updating copyright year (refreshes on load and whenever the date changes!)
+    syncCopyrightYear();
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) syncCopyrightYear();
+    });
+    setInterval(syncCopyrightYear, 3600000);
+
+    document.getElementById('beat-counter-toggle-btn')?.addEventListener('click', toggleVisualBeatCounter);
 
     try {
         const savedFavorites = localStorage.getItem('jazzLabFavorites');

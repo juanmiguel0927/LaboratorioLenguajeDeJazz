@@ -48,6 +48,7 @@
                 <button id="glossary-btn" class="btn btn-secondary btn-compact">Glosario</button>
                 <button id="print-pdf-btn" class="btn btn-secondary btn-compact" title="Descargar partitura directamente en PDF">📄 Descargar PDF</button>
                 <button id="desktop-fullscreen-btn" class="btn btn-secondary btn-compact" title="Activar o salir de pantalla completa">⛶ Pantalla Completa</button>
+                <button id="beat-counter-toggle-btn" class="btn btn-secondary btn-compact active-toggle" title="Mostrar u ocultar el conteo visual de tiempos (1-2-3-4)">⏱️ Conteo</button>
                 <button id="theme-toggle-btn" class="btn btn-secondary btn-compact" aria-label="Cambiar modo claro u oscuro">🌙 Oscuro</button>
             </div>
         </header>
@@ -72,6 +73,9 @@
 
         <!-- Barra Unificada de Reproducción en Modo Libre (igual al Modo Guiado para Escalas, Combinaciones y Aproximaciones) -->
         <section id="free-playback-bar" class="hidden sticky-playback-bar theme-panel rounded-xl p-2.5 sm:p-3 mb-3 border-2 border-amber-500/50 no-print"></section>
+
+        <!-- Conteo Visual de Tiempos (1-2-3-4 / 1-2-3 / 1-2-3-4-5) en Modo Guiado y Modo Libre -->
+        <div id="visual-beat-counter-bar" class="visual-beat-bar hidden no-print" role="status" aria-live="off"></div>
 
         <div id="app-content" class="space-y-4">
             <!-- Progresión compartida (visible en modo Progresión en Escalas, Tonos y Aproximaciones) -->

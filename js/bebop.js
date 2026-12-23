@@ -55,6 +55,7 @@ function stopBebopPlaybackNow() {
         playBtn.classList.add('btn-primary');
     }
     if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
+    if (typeof renderVisualBeatCounter === 'function') renderVisualBeatCounter(0, 4, '');
 }
 
 function bebopAbortableSleep(ms) {
@@ -1476,6 +1477,13 @@ async function playBebopBars(leadBars, options = {}) {
 
                 // FULL JAZZ RHYTHM SECTION per bar: Piano Comping + 4-Beat Walking Bass + Swing Ride / Hi-Hat / Kick!
                 const barStart = Tone.now() + 0.02;
+                for (let beat = 0; beat < 4; beat++) {
+                    Tone.Draw.schedule(() => {
+                        if (!bebopStopFlag && typeof renderVisualBeatCounter === 'function') {
+                            renderVisualBeatCounter(beat + 1, 4, `Compás #${bIdx + 1}`);
+                        }
+                    }, barStart + beat * quarterSec);
+                }
                 const layers = typeof backingLayers !== 'undefined' ? backingLayers : { chords: true, bass: true, drums: true };
                 const swingRatio = (typeof backingSwingRatio === 'number') ? backingSwingRatio : 0.60;
 

@@ -225,8 +225,14 @@ function triggerBackingStep(time) {
 
     const visualBarIdx = bar.visualBarIdx !== undefined ? bar.visualBarIdx : backingBarIndex;
 
-    // Highlight active bar & live beat playhead guide in UI (exact notehead alignment!)
+    // Highlight active bar, visual beat counter (1-2-3-4) & live beat playhead guide in UI!
     Tone.Draw.schedule(() => {
+        if (step % 2 === 0 && typeof renderVisualBeatCounter === 'function') {
+            const beatsInBar = isWaltz ? 3 : 4;
+            const beatNum = (step / 2) + 1;
+            const barLbl = source === 'repertoire' ? `Compás #${visualBarIdx + 1}` : `Compás #${backingBarIndex + 1}`;
+            renderVisualBeatCounter(beatNum, beatsInBar, barLbl);
+        }
         if (source === 'repertoire') {
             if (step === 0) {
                 document.querySelectorAll('#rep-chart-grid .rep-bar').forEach((el, i) => {
@@ -583,6 +589,9 @@ async function runCountIn4Beats() {
     const prevTxt = statusEl ? statusEl.textContent : '';
 
     for (let b = 1; b <= beats; b++) {
+        if (typeof renderVisualBeatCounter === 'function') {
+            renderVisualBeatCounter(b, beats, 'Cuenta regresiva');
+        }
         if (backingRim) {
             backingRim.triggerAttackRelease(b === 1 ? 'C5' : 'G4', '32n', Tone.now(), b === 1 ? 0.9 : 0.65);
         } else if (backingHiHat) {
@@ -658,6 +667,9 @@ async function toggleBackingTrack() {
             backingLoop = null;
         }
         backingRunning = false;
+        if (typeof renderVisualBeatCounter === 'function') {
+            renderVisualBeatCounter(0, typeof getActiveBeatsPerBar === 'function' ? getActiveBeatsPerBar() : 4, '');
+        }
         if (typeof updateLeadSheetPlayhead === 'function') {
             const restBar = typeof selectedRepBarIndex === 'number' ? selectedRepBarIndex : 0;
             updateLeadSheetPlayhead(restBar, 0, 8);
