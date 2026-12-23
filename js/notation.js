@@ -172,7 +172,7 @@ function renderWithVexFlow(container, layout, opts) {
 
     container.innerHTML = '';
 
-    const svgHeight = 226;
+    const svgHeight = 248;
     const staveY = 54;
     const leftPad = 14;
     const rightPad = 16;
@@ -340,12 +340,12 @@ function renderWithVexFlow(container, layout, opts) {
                         }
                     }
 
-                    // Show note name label (American or Latin) cleanly separated beneath stems/beams
+                    // Show note name label (American or Latin) cleanly separated beneath low ledger lines & beams
                     if (showNoteLabels && !ev.isTieContinuation) {
                         const labelText = formatNoteName(ev.note, namingMode, false);
                         appendSvgEl(svgEl, 'text', {
                             x,
-                            y: 172,
+                            y: 194,
                             fill: ev.isTarget ? colors.target : colors.noteLabel,
                             'font-family': 'Inter, sans-serif',
                             'font-size': '12',
@@ -359,7 +359,7 @@ function renderWithVexFlow(container, layout, opts) {
                         const beatLabel = getBeatLabelForSlot(ev.startSlot);
                         appendSvgEl(svgEl, 'rect', {
                             x: x - 16,
-                            y: 188,
+                            y: 210,
                             width: 32,
                             height: 23,
                             rx: 6,
@@ -367,7 +367,7 @@ function renderWithVexFlow(container, layout, opts) {
                         });
                         appendSvgEl(svgEl, 'text', {
                             x,
-                            y: 204,
+                            y: 226,
                             fill: colors.badgeText,
                             'font-family': 'Inter, sans-serif',
                             'font-size': '12',
@@ -390,7 +390,7 @@ function renderWithVexFlow(container, layout, opts) {
                         const beatLabel = getBeatLabelForSlot(ev.startSlot);
                         appendSvgEl(svgEl, 'text', {
                             x,
-                            y: 204,
+                            y: 226,
                             fill: measure.isPickup ? colors.beatMuted : colors.beatMain,
                             'font-family': 'Inter, sans-serif',
                             'font-size': '12',
@@ -404,7 +404,7 @@ function renderWithVexFlow(container, layout, opts) {
                         const beatLabel = getBeatLabelForSlot(ev.startSlot);
                         appendSvgEl(svgEl, 'text', {
                             x,
-                            y: 204,
+                            y: 226,
                             fill: colors.beatMuted,
                             'font-family': 'Inter, sans-serif',
                             'font-size': '12',
@@ -555,7 +555,7 @@ function renderChordScaleSVG(container, options) {
     container.innerHTML = '';
 
     const totalWidth = is16th ? 700 : 640;
-    const svgHeight = 216;
+    const svgHeight = 242;
     const staveY = 50;
 
     const renderer = new Renderer(container, Renderer.Backends.SVG);
@@ -683,7 +683,7 @@ function renderChordScaleSVG(container, options) {
 
             appendSvgEl(svgEl, 'text', {
                 x,
-                y: 168,
+                y: 194,
                 fill: isDestination ? colors.target : colors.noteLabel,
                 'font-family': 'Inter, sans-serif',
                 'font-size': is16th ? '10.5' : '11.5',
@@ -694,7 +694,7 @@ function renderChordScaleSVG(container, options) {
             if (degreeLabels[idx]) {
                 appendSvgEl(svgEl, 'text', {
                     x,
-                    y: 194,
+                    y: 218,
                     fill: isDestination ? colors.target : colors.beatMuted,
                     'font-family': 'Inter, sans-serif',
                     'font-size': '11',
@@ -733,7 +733,7 @@ function renderChordToneRhythmSVG(container, options) {
     container.innerHTML = '';
 
     const totalWidth = 620;
-    const svgHeight = 216;
+    const svgHeight = 248;
     const staveY = 50;
 
     const renderer = new Renderer(container, Renderer.Backends.SVG);
@@ -871,7 +871,7 @@ function renderChordToneRhythmSVG(container, options) {
                 }
                 appendSvgEl(svgEl, 'text', {
                     x,
-                    y: 158,
+                    y: 188,
                     fill: ev.isTarget ? colors.target : colors.noteLabel,
                     stroke: 'none',
                     'font-family': 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
@@ -884,7 +884,7 @@ function renderChordToneRhythmSVG(container, options) {
                 if (mode === 'rhythm' && degreeText) {
                     appendSvgEl(svgEl, 'text', {
                         x,
-                        y: 175,
+                        y: 206,
                         fill: ev.isTarget ? colors.target : colors.approach,
                         stroke: 'none',
                         'font-family': 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
@@ -897,7 +897,7 @@ function renderChordToneRhythmSVG(container, options) {
                 const bottomTxt = mode === 'arpeggio' ? degreeText : getBeatLabelForSlot(ev.startSlot);
                 appendSvgEl(svgEl, 'text', {
                     x,
-                    y: 196,
+                    y: 228,
                     fill: ev.isTarget ? colors.target : colors.beatMain,
                     stroke: 'none',
                     'font-family': 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
