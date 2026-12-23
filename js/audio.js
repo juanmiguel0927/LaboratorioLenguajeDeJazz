@@ -334,8 +334,9 @@ function getMetronomeSyncDelayMs(approachCount, targetBeat, offBeat) {
 }
 
 async function playSequence(approachNotes, targetNote, card, chordRoot, options = {}) {
-    if (!isAudioReady || isPlaying) return;
-    isPlaying = true;
+    const isBackingOn = typeof backingRunning !== 'undefined' && backingRunning;
+    if (!isAudioReady || (!isBackingOn && isPlaying)) return;
+    if (!isBackingOn) isPlaying = true;
 
     try {
         const pianoContainer = card.querySelector('.piano-container');
@@ -347,7 +348,6 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
         const offBeat = options.offBeat !== undefined ? options.offBeat : (typeof isOffBeatTarget !== 'undefined' ? isOffBeatTarget : false);
         const naming = options.namingMode || (typeof noteNamingMode !== 'undefined' ? noteNamingMode : 'american');
         const syncToMetronome = options.syncToMetronome !== false;
-        const isBackingOn = typeof backingRunning !== 'undefined' && backingRunning;
         const muteAudio = options.muteAudio === true || (isBackingOn && typeof backingLayers !== 'undefined' && !backingLayers.melody);
 
         const allNotes = [...approachNotes, targetNote];
@@ -359,6 +359,9 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
 
         const targetSlot = (targetBeat - 1) * 2 + (offBeat ? 1 : 0);
         const startSlot = targetSlot - approachNotes.length;
+        // Exact entry slot inside the 4/4 bar (0=1, 1=1&, 2=2, 3=2&, 4=3, 5=3&, 6=4, 7=4&)
+        // e.g. Target 1 (slot 0) with 1 note -> slot 7 (4&); 2 notes -> slot 6 (4); 3 notes -> slot 5 (3&)!
+        const entrySlotInBar = ((startSlot % 8) + 8) % 8;
 
         const slotOffsetSec = (slotCount) => {
             let sec = 0;
@@ -377,12 +380,13 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
                 ? window._activeBackingBarAudioTime
                 : Tone.now() + 0.015;
             if (typeof window !== 'undefined') window._activeBackingBarAudioTime = null;
-            const waitSlots = startSlot > 0 ? startSlot : 0;
-            baseAudioTime = barT0 + slotOffsetSec(waitSlots);
+            baseAudioTime = barT0 + slotOffsetSec(entrySlotInBar);
         } else if (syncToMetronome) {
             const syncDelayMs = getMetronomeSyncDelayMs(approachNotes.length, targetBeat, offBeat);
             if (syncDelayMs > 0) {
-                baseAudioTime = Tone.now() + syncDelayMs / 1000;
+                const isOffbeatEntry = entrySlotInBar % 2 === 1;
+                const swingAdjustSec = (isSwing && isOffbeatEntry) ? quarterSec * (swingRatio - 0.5) : 0;
+                baseAudioTime = Tone.now() + (syncDelayMs / 1000) + swingAdjustSec;
             }
         }
 
@@ -462,7 +466,7 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
         const totalWaitMs = Math.max(80, Math.round(((baseAudioTime - Tone.now()) + lastNoteEndSec) * 1000));
         await new Promise(resolve => setTimeout(resolve, totalWaitMs));
     } finally {
-        isPlaying = false;
+        if (!isBackingOn) isPlaying = false;
     }
 }
 
