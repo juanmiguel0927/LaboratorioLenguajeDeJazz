@@ -7,6 +7,7 @@ let activeProgressionChordIndex = 0;
 // Notation, Naming, Transposition & Practice State
 let showNotation = true;
 let selectedTargetBeat = 1;       // 1, 2, 3, or 4
+let pendingTargetBeat = null;     // Queued beat change applied cleanly at next bar boundary (zero desync!)
 let isOffBeatTarget = false;      // false = on-beat (1,2,3,4), true = off-beat (1&,2&,3&,4&)
 let autoRotate3Over4 = false;     // Exercise #5: 1 -> 4 -> 3 -> 2 -> 1
 let includeTensions = false;      // Add T9, T11/#11, T13/b13
@@ -994,13 +995,24 @@ function renderActiveApproachCard() {
         }
     });
 
-    // Beat 1, 2, 3, 4 selector buttons
+    // Beat 1, 2, 3, 4 selector buttons (bar-quantized when backing track is running so audio NEVER desyncs!)
     card.querySelectorAll('.beat-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            selectedTargetBeat = parseInt(btn.dataset.beat, 10);
-            card.querySelectorAll('.beat-btn').forEach(b =>
-                b.classList.toggle('active', parseInt(b.dataset.beat, 10) === selectedTargetBeat)
-            );
+            const nextBeat = parseInt(btn.dataset.beat, 10);
+            if (typeof backingRunning !== 'undefined' && backingRunning && nextBeat !== selectedTargetBeat) {
+                pendingTargetBeat = nextBeat;
+                card.querySelectorAll('.beat-btn').forEach(b => {
+                    const bVal = parseInt(b.dataset.beat, 10);
+                    b.style.outline = (bVal === pendingTargetBeat) ? '2px dashed #F59E0B' : '';
+                });
+                return;
+            }
+            pendingTargetBeat = null;
+            selectedTargetBeat = nextBeat;
+            card.querySelectorAll('.beat-btn').forEach(b => {
+                b.style.outline = '';
+                b.classList.toggle('active', parseInt(b.dataset.beat, 10) === selectedTargetBeat);
+            });
             const legendBeat = card.querySelector('#legend-beat-num');
             if (legendBeat) legendBeat.textContent = `${selectedTargetBeat}${isOffBeatTarget ? '&' : ''}`;
             if (card._refreshNotation) card._refreshNotation();

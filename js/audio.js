@@ -9,6 +9,7 @@ let isAudioReady = false;
 let isPlaying = false;
 let isPlayingAll = false;
 let forceStopPlayAll = false;
+let lastApproachEndAudioTime = 0;
 
 function getMasterOutput() {
     if (masterOut) return masterOut;
@@ -381,6 +382,11 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
                 : Tone.now() + 0.015;
             if (typeof window !== 'undefined') window._activeBackingBarAudioTime = null;
             baseAudioTime = barT0 + slotOffsetSec(entrySlotInBar);
+            // If the previous phrase's target note (e.g. anacrusis resolving on Beat 1) is still ringing
+            // when the new beat would start, wait cleanly so the previous phrase finishes with ZERO overlap/desync!
+            if (lastApproachEndAudioTime > 0 && baseAudioTime < lastApproachEndAudioTime - 0.025) {
+                return;
+            }
         } else if (syncToMetronome) {
             const syncDelayMs = getMetronomeSyncDelayMs(approachNotes.length, targetBeat, offBeat);
             if (syncDelayMs > 0) {
@@ -462,6 +468,8 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
             cursorSec += stepDurSec;
             lastNoteEndSec = cursorSec + (isTarget ? quarterSec * 0.45 : 0);
         }
+
+        lastApproachEndAudioTime = baseAudioTime + lastNoteEndSec;
 
         const totalWaitMs = Math.max(80, Math.round(((baseAudioTime - Tone.now()) + lastNoteEndSec) * 1000));
         await new Promise(resolve => setTimeout(resolve, totalWaitMs));

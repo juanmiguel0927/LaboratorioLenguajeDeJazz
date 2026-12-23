@@ -364,6 +364,21 @@ function triggerBackingStep(time) {
                 // ALWAYS trigger combination bar (Bar 1..N) — plays audio when ON, lights up silently when muted!
                 document.getElementById('play-chord-tones-btn')?.click();
             } else if (labActive) {
+                // Apply any queued beat change cleanly on the exact bar boundary (zero mid-bar desync!)
+                if (typeof pendingTargetBeat !== 'undefined' && pendingTargetBeat !== null) {
+                    selectedTargetBeat = pendingTargetBeat;
+                    pendingTargetBeat = null;
+                    const card = document.querySelector('#approach-card-container .card');
+                    if (card) {
+                        card.querySelectorAll('.beat-btn').forEach(b => {
+                            b.style.outline = '';
+                            b.classList.toggle('active', parseInt(b.dataset.beat, 10) === selectedTargetBeat);
+                        });
+                        const legendBeat = card.querySelector('#legend-beat-num');
+                        if (legendBeat) legendBeat.textContent = `${selectedTargetBeat}${isOffBeatTarget ? '&' : ''}`;
+                        if (card._refreshNotation) card._refreshNotation();
+                    }
+                }
                 const btn = document.querySelector('#approach-card-container .target-button.active-target')
                     || document.querySelector('#approach-card-container .target-button');
                 if (btn) btn.click();
@@ -667,6 +682,8 @@ async function toggleBackingTrack() {
             backingLoop = null;
         }
         backingRunning = false;
+        if (typeof lastApproachEndAudioTime !== 'undefined') lastApproachEndAudioTime = 0;
+        if (typeof pendingTargetBeat !== 'undefined') pendingTargetBeat = null;
         if (typeof renderVisualBeatCounter === 'function') {
             renderVisualBeatCounter(0, typeof getActiveBeatsPerBar === 'function' ? getActiveBeatsPerBar() : 4, '');
         }
