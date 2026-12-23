@@ -1110,6 +1110,10 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                 const dia = buildBebopDiatonicBarEvents(bar, barIdx, `repd_${barIdx}`);
                 rawEvs = dia.events;
                 tag = dia.tag;
+            } else if (tech === 'endings' && typeof buildBebopEndingBarEvents === 'function') {
+                const endCell = buildBebopEndingBarEvents(bar, barIdx);
+                rawEvs = endCell.events;
+                tag = endCell.tag;
             } else if (tech === 'sixdim' && typeof BARRY_FOUR_SCALES !== 'undefined' && typeof bebopSpell === 'function') {
                 const fk = (bar.chordType === 'm7' || bar.chordType === 'm7b5') ? 'min6dim' : (bar.chordType === '7' ? 'dom7dim' : 'maj6dim');
                 const def = BARRY_FOUR_SCALES[fk];

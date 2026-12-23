@@ -184,6 +184,7 @@ function getSubFilterOptions(resourceType) {
             { value: 'sixdim', label: 'Solo Escalas 6 + °7' },
             { value: 'triplets', label: 'Solo 4 Normas, Tresillos y Pivoting' },
             { value: 'impMin', label: 'Solo Importante Menor y °7 en 3.ª' },
+            { value: 'endings', label: 'Solo Esquemas V7→I y Finales (1& / 3&)' },
             { value: 'tritone', label: 'Solo Sustitución Tritonal' },
             { value: 'phrases', label: 'Solo Frases de Saltos (5–4–3–2)' }
         ];
@@ -244,9 +245,10 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
         if (bhNum >= 4) bebopTechPool.push('sixdim');
         if (bhNum >= 5) bebopTechPool.push('triplets');
         if (bhNum >= 6) bebopTechPool.push('impMin');
-        if (bhNum >= 8) bebopTechPool.push('tritone', 'phrases');
+        if (bhNum >= 8) bebopTechPool.push('endings');
+        if (bhNum >= 9) bebopTechPool.push('tritone', 'phrases');
     } else {
-        bebopTechPool = ['extras', 'diatonic', 'sixdim', 'triplets', 'impMin', 'tritone', 'phrases'];
+        bebopTechPool = ['extras', 'diatonic', 'sixdim', 'triplets', 'impMin', 'endings', 'tritone', 'phrases'];
     }
     const phraseBebopTechs = Array.from({ length: numPhrases }, () => pick(bebopTechPool));
     const phraseTypes = ['scales', 'chord-tones', 'approaches', 'bebop'];
@@ -266,6 +268,7 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
                 sixdim: 'Bebop 6+°7',
                 triplets: '3illo/Pivot',
                 impMin: 'Imp.Men+°7',
+                endings: 'Finales V7→I',
                 tritone: 'Tritono',
                 phrases: 'Frase 5-2'
             };
