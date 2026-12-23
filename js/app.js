@@ -943,8 +943,9 @@ function updateCardTargets(card, combination) {
 }
 
 function createPiano(container) {
+    // 3 full octaves + C6 (C3=48 .. C6=84) so EVERY written treble-clef note & upper tension is present at its exact octave!
     const startMidi = 48;
-    const endMidi = 79;
+    const endMidi = 84;
     const piano = Array.from({ length: endMidi - startMidi + 1 }, (_, i) => i + startMidi);
     const numWhiteKeys = piano.filter(midi => MIDI_TO_SHARP[midi % 12].length === 1).length;
     let whiteKeyIndex = 0;
@@ -954,6 +955,7 @@ function createPiano(container) {
         const noteFlat = `${MIDI_TO_FLAT[midi % 12]}${Math.floor(midi / 12) - 1}`;
         const key = document.createElement('div');
         key.dataset.note = noteSharp;
+        key.dataset.midi = String(midi);
         if (noteSharp !== noteFlat) key.dataset.noteFlat = noteFlat;
         key.classList.add('piano-key');
 
@@ -967,7 +969,7 @@ function createPiano(container) {
             whiteKeyIndex++;
         }
 
-        // Clickable / touchable piano key sound + live staff & fretboard illumination!
+        // Clickable / touchable piano key sound + EXACT-OCTAVE staff & fretboard illumination!
         key.title = formatNoteName(noteSharp, noteNamingMode, true);
         key.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
@@ -976,7 +978,7 @@ function createPiano(container) {
             }
             const cardEl = container.closest('section, .card');
             if (typeof highlightStaffNotesByPitch === 'function') {
-                highlightStaffNotesByPitch(cardEl, noteSharp, 360);
+                highlightStaffNotesByPitch(cardEl, noteSharp, 360, 'concert');
             }
             if (typeof highlightFretboardNote === 'function') {
                 highlightFretboardNote(cardEl, noteSharp, 360);

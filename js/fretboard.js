@@ -155,45 +155,48 @@ function assignOrganicGuitarFingering(playedMap) {
  * Picks the SINGLE most ergonomic CLOSED (fretted, no open strings!) position inside `zone`
  * for each played note in `concertNotes`, then computes organic fingering (1–4)!
  */
-function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode) {
+function getFretboardReadOffset(instrument) {
+    // Guitarra: transpositor de 8.ª (se escribe 1 octava arriba de lo que suena: +12 st)
+    if (instrument === 'guitar') return 12;
+    // Requinto: afinado +5 st arriba de la guitarra; cuando el pentagrama está en modo Requinto (+7 st),
+    // lee exactamente en la misma posición de clave de sol que la guitarra (+12 - 5 = +7 st).
+    if (instrument === 'requinto') {
+        return (typeof currentInstrument !== 'undefined' && currentInstrument === 'Requinto') ? 7 : 0;
+    }
+    return 0;
+}
+
+function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode, instrument = 'guitar') {
     const playedMap = new Map(); // key: `${stringNum}-${fret}` -> info
     const targetPcs = new Set(targetNotes.map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
 
     // Closed fretted range strictly >= 1 (never forcing open strings as primary jazz fingering!)
     const fMin = Math.max(1, zone.minFret);
     const fMax = zone.maxFret;
-    const zoneMinMidi = tuning.strings[tuning.strings.length - 1].openMidi + fMin;
-    const zoneMaxMidi = tuning.strings[0].openMidi + fMax;
-    const rawMidis = concertNotes.filter(n => typeof n === 'string').map(getMidiFromNoteName);
-    let octShift = 0;
-    if (rawMidis.length) {
-        const avg = rawMidis.reduce((a, b) => a + b, 0) / rawMidis.length;
-        const zoneMid = (zoneMinMidi + zoneMaxMidi) / 2;
-        if (avg - 12 >= zoneMinMidi && Math.abs((avg - 12) - zoneMid) < Math.abs(avg - zoneMid)) octShift = -12;
-        else if (avg + 12 <= zoneMaxMidi && Math.abs((avg + 12) - zoneMid) < Math.abs(avg - zoneMid)) octShift = 12;
-    }
+    const readOffset = getFretboardReadOffset(instrument);
+    const staffShift = (instrument === 'requinto' && typeof currentInstrument !== 'undefined' && currentInstrument === 'Requinto') ? 7 : 0;
 
     let lastStrIdx = 3;
     concertNotes.forEach((n, idx) => {
         if (!n || typeof n !== 'string') return;
-        const targetMidi = getMidiFromNoteName(n) + octShift;
-        const pc = ((targetMidi % 12) + 12) % 12;
+        const targetWrittenMidi = getMidiFromNoteName(n) + staffShift;
+        const targetWrittenPc = ((targetWrittenMidi % 12) + 12) % 12;
 
         let best = null;
         let bestScore = 9999;
 
         tuning.strings.forEach((str, sIdx) => {
             for (let f = fMin; f <= fMax; f++) {
-                const m = str.openMidi + f;
-                if (((m % 12) + 12) % 12 !== pc) continue;
-                const octPenalty = Math.abs(m - targetMidi) * 3;
+                const fretWrittenMidi = str.openMidi + f + readOffset;
+                if (((fretWrittenMidi % 12) + 12) % 12 !== targetWrittenPc) continue;
+                const octPenalty = Math.abs(fretWrittenMidi - targetWrittenMidi) * 10;
                 const strDist = Math.abs(sIdx - lastStrIdx) * 2;
                 const centerFret = (fMin + fMax) / 2;
                 const fretDist = Math.abs(f - centerFret);
                 const score = octPenalty + strDist + fretDist;
                 if (score < bestScore) {
                     bestScore = score;
-                    best = { str, sIdx, f, m };
+                    best = { str, sIdx, f, m: fretWrittenMidi };
                 }
             }
         });
@@ -202,16 +205,17 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
             lastStrIdx = best.sIdx;
             const key = `${best.str.num}-${best.f}`;
             const lbl = degreeLabels[idx] || '';
+            const concertPc = ((getMidiFromNoteName(n) % 12) + 12) % 12;
             const role = (typeof getHarmonicRoleForLabel === 'function')
                 ? getHarmonicRoleForLabel(lbl)
-                : (targetPcs.has(pc) ? 'target' : 'chord');
+                : (targetPcs.has(concertPc) ? 'target' : 'chord');
             playedMap.set(key, {
                 strNum: best.str.num,
                 fret: best.f,
                 finger: '1',
                 noteName: formatNoteName(n, namingMode, false),
                 label: lbl,
-                isTarget: targetPcs.has(pc) || idx === concertNotes.length - 1,
+                isTarget: targetPcs.has(concertPc) || idx === concertNotes.length - 1,
                 role
             });
         }
@@ -245,7 +249,8 @@ function renderFretboardWidget(container, options = {}) {
     const showOpenGutter = Boolean(zone.showOpenGutter);
 
     // 1. Exact ergonomic CLOSED played positions (100% opaque, bright, fingering 1-4, NO forced open strings!)
-    const playedPositions = pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode);
+    const readOffset = getFretboardReadOffset(instrument);
+    const playedPositions = pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode, instrument);
     const playedPcs = new Set(concertNotes.filter(n => typeof n === 'string').map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
 
     // 2. Background scale pitch classes (translucent / muted for harmonic context!)
@@ -269,15 +274,16 @@ function renderFretboardWidget(container, options = {}) {
     const rowsHtml = tuning.strings.map((str, sIdx) => {
         // Optional narrow Open-String gutter OUTSIDE the ivory nut (shows open string ONLY as possible/optional!)
         const openPc = ((str.openMidi % 12) + 12) % 12;
+        const openWrittenMidi = str.openMidi + readOffset;
         const openNoteSharp = `${MIDI_TO_SHARP[openPc]}${Math.floor(str.openMidi / 12) - 1}`;
         const openIsPlayed = playedPcs.has(openPc);
         const openScaleName = scalePcNames.get(openPc);
         let openGutterHtml = '';
         if (showOpenGutter) {
             const openBtn = openIsPlayed
-                ? `<button type="button" class="fb-open-opt fb-open-opt-played" data-fb-note="${openNoteSharp}" data-fb-pc="${openPc}" title="Cuerda ${str.num} al aire (opcional): ${openScaleName || formatNoteName(str.name, namingMode, false)}">○</button>`
+                ? `<button type="button" class="fb-open-opt fb-open-opt-played" data-fb-note="${openNoteSharp}" data-fb-written-midi="${openWrittenMidi}" data-fb-midi="${str.openMidi}" data-fb-pc="${openPc}" title="Cuerda ${str.num} al aire (opcional): ${openScaleName || formatNoteName(str.name, namingMode, false)}">○</button>`
                 : (openScaleName
-                    ? `<button type="button" class="fb-open-opt" data-fb-note="${openNoteSharp}" data-fb-pc="${openPc}" title="Cuerda ${str.num} al aire (nota de escala): ${openScaleName}">○</button>`
+                    ? `<button type="button" class="fb-open-opt" data-fb-note="${openNoteSharp}" data-fb-written-midi="${openWrittenMidi}" data-fb-midi="${str.openMidi}" data-fb-pc="${openPc}" title="Cuerda ${str.num} al aire (nota de escala): ${openScaleName}">○</button>`
                     : `<span class="fb-open-none">·</span>`);
             openGutterHtml = `<div class="fb-open-gutter">${openBtn}</div>`;
         }
@@ -285,6 +291,7 @@ function renderFretboardWidget(container, options = {}) {
         const cells = [];
         for (let f = fretStart; f <= fretEnd; f++) {
             const midi = str.openMidi + f;
+            const writtenMidi = midi + readOffset;
             const pc = ((midi % 12) + 12) % 12;
             const posKey = `${str.num}-${f}`;
             const playedInfo = playedPositions.get(posKey);
@@ -308,19 +315,19 @@ function renderFretboardWidget(container, options = {}) {
                     ? 'fb-dot-target'
                     : (playedInfo.role === 'guide' ? 'fb-dot-guide' : (playedInfo.role === 'altered' ? 'fb-dot-altered' : 'fb-dot-scale'));
                 dotHtml = `
-                    <button type="button" class="fb-dot ${roleCls}" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-midi="${midi}" data-fb-pc="${pc}" title="${playedInfo.noteName} · Dedo ${finger} · Cuerda ${str.num} Traste ${f}">
+                    <button type="button" class="fb-dot ${roleCls}" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-written-midi="${writtenMidi}" data-fb-midi="${midi}" data-fb-pc="${pc}" title="${playedInfo.noteName} · Dedo ${finger} · Cuerda ${str.num} Traste ${f}">
                         <span class="fb-dot-note">${playedInfo.noteName}</span>
                         <span class="fb-dot-finger">${finger}</span>
                     </button>
                 `;
             } else if (scaleBgName) {
                 dotHtml = `
-                    <button type="button" class="fb-dot fb-dot-scale-bg" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-midi="${midi}" data-fb-pc="${pc}" title="${scaleBgName} (escala) · Cuerda ${str.num} Traste ${f}">
+                    <button type="button" class="fb-dot fb-dot-scale-bg" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-written-midi="${writtenMidi}" data-fb-midi="${midi}" data-fb-pc="${pc}" title="${scaleBgName} (escala) · Cuerda ${str.num} Traste ${f}">
                         <span class="fb-dot-note">${scaleBgName}</span>
                     </button>
                 `;
             } else {
-                dotHtml = `<button type="button" class="fb-empty-hit" data-fb-note="${concertNameSharp}" title="Cuerda ${str.num} Traste ${f}"></button>`;
+                dotHtml = `<button type="button" class="fb-empty-hit" data-fb-note="${concertNameSharp}" data-fb-written-midi="${writtenMidi}" data-fb-midi="${midi}" title="Cuerda ${str.num} Traste ${f}"></button>`;
             }
 
             cells.push(`
@@ -379,17 +386,18 @@ function renderFretboardWidget(container, options = {}) {
         });
     });
 
-    // Wire clickable frets to play exact concert pitch AND illuminate the note on the staff!
+    // Wire clickable frets to play real acoustic pitch AND illuminate the EXACT written note read on the staff!
     container.querySelectorAll('[data-fb-note]').forEach(btn => {
         btn.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
             const note = btn.dataset.fbNote;
+            const writtenMidi = parseInt(btn.dataset.fbWrittenMidi, 10);
             if (note && typeof playPianoKeyNote === 'function') {
                 playPianoKeyNote(note, null);
             }
             const cardEl = container.closest('section, .card');
-            if (note && typeof highlightStaffNotesByPitch === 'function') {
-                highlightStaffNotesByPitch(cardEl, note, 360);
+            if (!isNaN(writtenMidi) && typeof highlightStaffNotesByPitch === 'function') {
+                highlightStaffNotesByPitch(cardEl, writtenMidi, 360, 'written');
             }
             btn.classList.add('fb-dot-playing');
             setTimeout(() => btn.classList.remove('fb-dot-playing'), 340);
@@ -398,15 +406,17 @@ function renderFretboardWidget(container, options = {}) {
 }
 
 /**
- * Illuminates ONLY the exact-pitch (same octave!) fretboard dot inside `cardEl` while audio is playing!
+ * Illuminates ONLY the exact-reading-pitch (same octave!) fretboard dot inside `cardEl` while audio is playing!
  */
 function highlightFretboardNote(cardEl, concertNote, durationMs = 260) {
     if (!cardEl || !concertNote) return;
-    const exactMidi = getMidiFromNoteName(concertNote);
-    const exactPlayed = cardEl.querySelectorAll(`.fb-dot:not(.fb-dot-scale-bg)[data-fb-midi="${exactMidi}"]`);
+    const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
+        ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
+    const exactWrittenMidi = getMidiFromNoteName(concertNote) + instShift;
+    const exactPlayed = cardEl.querySelectorAll(`.fb-dot:not(.fb-dot-scale-bg)[data-fb-written-midi="${exactWrittenMidi}"]`);
     const targetDots = exactPlayed.length
         ? exactPlayed
-        : cardEl.querySelectorAll(`.fb-dot[data-fb-midi="${exactMidi}"]`);
+        : cardEl.querySelectorAll(`.fb-dot[data-fb-written-midi="${exactWrittenMidi}"]`);
     targetDots.forEach(dot => {
         dot.classList.add('fb-dot-playing');
         setTimeout(() => dot.classList.remove('fb-dot-playing'), Math.max(120, durationMs));

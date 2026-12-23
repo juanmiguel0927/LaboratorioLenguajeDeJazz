@@ -332,7 +332,9 @@ function renderWithVexFlow(container, layout, opts) {
                         if (ev.note && typeof getMidiFromNoteName === 'function') {
                             const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
                                 ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
-                            const cMidi = ev.concertNote ? getMidiFromNoteName(ev.concertNote) : (getMidiFromNoteName(ev.note) - instShift);
+                            const wMidi = getMidiFromNoteName(ev.note);
+                            const cMidi = ev.concertNote ? getMidiFromNoteName(ev.concertNote) : (wMidi - instShift);
+                            noteEl.setAttribute('data-written-midi', String(wMidi));
                             noteEl.setAttribute('data-note-midi', String(cMidi));
                             noteEl.setAttribute('data-note-pc', String(((cMidi % 12) + 12) % 12));
                         }
@@ -671,7 +673,9 @@ function renderChordScaleSVG(container, options) {
                 if (noteName && typeof getMidiFromNoteName === 'function') {
                     const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
                         ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
-                    const cMidi = getMidiFromNoteName(noteName) - instShift;
+                    const wMidi = getMidiFromNoteName(noteName);
+                    const cMidi = wMidi - instShift;
+                    el.setAttribute('data-written-midi', String(wMidi));
                     el.setAttribute('data-note-midi', String(cMidi));
                     el.setAttribute('data-note-pc', String(((cMidi % 12) + 12) % 12));
                 }
@@ -858,7 +862,9 @@ function renderChordToneRhythmSVG(container, options) {
                     if (ev.note && typeof getMidiFromNoteName === 'function') {
                         const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
                             ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
-                        const cMidi = ev.concertNote ? getMidiFromNoteName(ev.concertNote) : (getMidiFromNoteName(ev.note) - instShift);
+                        const wMidi = getMidiFromNoteName(ev.note);
+                        const cMidi = ev.concertNote ? getMidiFromNoteName(ev.concertNote) : (wMidi - instShift);
+                        el.setAttribute('data-written-midi', String(wMidi));
                         el.setAttribute('data-note-midi', String(cMidi));
                         el.setAttribute('data-note-pc', String(((cMidi % 12) + 12) % 12));
                     }
@@ -1218,7 +1224,9 @@ function renderLeadSheetSVG(container, options) {
                             noteEl.setAttribute('data-lead-note-slot', String(Number(evSlot.toFixed(2))));
                             const srcNote = ev.concertNote || ev.note;
                             if (srcNote && typeof getMidiFromNoteName === 'function') {
+                                const wMidi = getMidiFromNoteName(ev.note);
                                 const cMidi = getMidiFromNoteName(srcNote);
+                                noteEl.setAttribute('data-written-midi', String(wMidi));
                                 noteEl.setAttribute('data-note-midi', String(cMidi));
                                 noteEl.setAttribute('data-note-pc', String(((cMidi % 12) + 12) % 12));
                             }
@@ -1443,15 +1451,16 @@ function flashLeadSheetNote(barIndex, slotFloat, durationMs = 240) {
 
 /**
  * Illuminates ONLY the exact-pitch (same octave!) notehead(s) on the staff when the user clicks/taps
- * a Piano key, Guitar fret, or Requinto fret!
+ * a Piano key (concert MIDI), Guitar fret (written MIDI = sound + 12), or Requinto fret (written MIDI)!
  */
-function highlightStaffNotesByPitch(scopeEl, concertNote, durationMs = 360) {
-    if (!concertNote || typeof getMidiFromNoteName !== 'function') return;
-    const exactMidi = getMidiFromNoteName(concertNote);
+function highlightStaffNotesByPitch(scopeEl, noteOrMidi, durationMs = 360, matchMode = 'concert') {
+    if (noteOrMidi === null || noteOrMidi === undefined || typeof getMidiFromNoteName !== 'function') return;
+    const exactMidi = typeof noteOrMidi === 'number' ? noteOrMidi : getMidiFromNoteName(noteOrMidi);
+    const attr = matchMode === 'written' ? 'data-written-midi' : 'data-note-midi';
     const root = scopeEl || document;
-    let matches = root.querySelectorAll(`.notation-note-group[data-note-midi="${exactMidi}"]`);
+    let matches = root.querySelectorAll(`.notation-note-group[${attr}="${exactMidi}"]`);
     if (!matches.length && scopeEl) {
-        matches = document.querySelectorAll(`.notation-note-group[data-note-midi="${exactMidi}"]`);
+        matches = document.querySelectorAll(`.notation-note-group[${attr}="${exactMidi}"]`);
     }
     matches.forEach(el => {
         el.classList.add('playing-note-active');
