@@ -334,7 +334,7 @@ function resetGuidedLesson(skipConfirm = false) {
     guidedApproachRepCount = 0;
     guidedCustomBpm = null;
 
-    const bhIdx = Math.min(7, Math.floor(guidedLessonIndex / 3));
+    const bhIdx = Math.min(8, Math.floor((guidedLessonIndex * 9) / 24));
     if (typeof BEBOP_LESSONS !== 'undefined' && BEBOP_LESSONS[bhIdx] && typeof bebopDrillChecks !== 'undefined') {
         delete bebopDrillChecks[BEBOP_LESSONS[bhIdx].id];
     }
@@ -360,7 +360,7 @@ function resetGuidedLevel(skipConfirm = false) {
     lvlObj.lessons.forEach(idx => {
         const l = GUIDED_CURRICULUM[idx];
         if (l) delete guidedCompletedLessons[l.id];
-        bebopSet.add(Math.min(7, Math.floor(idx / 3)));
+        bebopSet.add(Math.min(8, Math.floor((idx * 9) / 24)));
     });
     saveGuidedProgress();
 
@@ -397,7 +397,7 @@ function resetGuidedLevel(skipConfirm = false) {
  */
 function resetAllStudyProgress(skipConfirm = false) {
     if (!skipConfirm && typeof confirm === 'function') {
-        if (!confirm('¿Reiniciar TODO el progreso (24 lecciones, 8 lecciones Bebop, planes de repertorio, XP y estadísticas)?')) return false;
+        if (!confirm('¿Reiniciar TODO el progreso (24 lecciones, 9 lecciones Bebop, planes de repertorio, XP y estadísticas)?')) return false;
     }
     stopAllGuidedPlayback();
     stopGuidedTimer();
@@ -884,9 +884,9 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
             tBtns[guidedApproachTargetIdx].classList.add('active-target');
         }
     } else if (guidedMicroStep === 3) {
-        // D: Metodología Bebop de Barry Harris aplicada a CADA acorde del tema (exactamente lo que se aplicará en F!)
+        // D: Metodología Bebop (9 lecciones) aplicada a CADA acorde del tema (exactamente lo que se aplicará en F!)
         if (typeof bebopLessonIdx !== 'undefined') {
-            bebopLessonIdx = Math.min(7, Math.floor(guidedLessonIndex / 3));
+            bebopLessonIdx = Math.min(8, Math.floor((guidedLessonIndex * 9) / 24));
             if (bebopSubStage === 2) bebopSubStage = 0;
             bebopRoot = activeTuneChord.root;
             bebopScaleType = activeTuneChord.chordType === '7'
@@ -936,7 +936,7 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
             approachIds: Array.from(cumApproaches),
             allowedBeats: apprProgF.beats,
             allowedTargetIndices: apprProgF.targetIndices,
-            bebopLessonNum: Math.min(8, Math.floor(guidedLessonIndex / 3) + 1),
+            bebopLessonNum: Math.min(9, Math.floor((guidedLessonIndex * 9) / 24) + 1),
             allowTensions: tCfg.allowTensions,
             allowedTensionDegrees: tCfg.allowedDegrees,
             offBeat: lesson.offBeat,
@@ -993,7 +993,7 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
         `Estudia el recorrido escalar <strong>${scaleNames}</strong> (${lesson.scaleEx.replace('-', '→')}, unificando las escalas del tema y Bebop) sobre <strong>${activeChordLabel}</strong>.`,
         `Conecta <strong>${comboNames}</strong> con el <strong>Ritmo ${lesson.rhythm === 'half' ? 'Blancas' : lesson.rhythm}</strong> sobre los acordes de "${tune.title}".`,
         `Practica la aproximación de <strong>${lesson.approachGroup}</strong> sobre <strong>${activeChordLabel}</strong> en tiempos 1, 2, 3 y 4.`,
-        `Aplica el concepto <strong>Bebop</strong> (Lección ${Math.min(8, Math.floor(guidedLessonIndex / 3) + 1)}/8) sobre <strong>${activeChordLabel}</strong> (el tema completo se aplica en el Paso F).`,
+        `Aplica el concepto <strong>Bebop</strong> (Lección ${Math.min(9, Math.floor((guidedLessonIndex * 9) / 24) + 1)}/9) sobre <strong>${activeChordLabel}</strong> (el tema completo se aplica en el Paso F).`,
         `Entrenamiento Auditivo coherente: reconoce de oído las aproximaciones de <strong>${lesson.approachGroup}</strong> sobre <strong>${activeChordLabel}</strong>.`,
         `Aplica todos los conceptos (A–D) sobre el tema completo <strong>"${tune.title}"</strong> (${targetBpm} BPM) con Base, Count-In, Bucle A–B y Aleatorio.`
     ];
@@ -1161,7 +1161,7 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
                     <span>🎼 Escalas: <strong class="theme-heading">${stats.scales}/28</strong></span>
                     <span>🎯 Comb.: <strong class="theme-heading">${stats.combos}/42</strong></span>
                     <span>⚡ Aprox.: <strong class="theme-heading">${stats.approaches}/23</strong></span>
-                    <span>🎺 Bebop: <strong class="theme-heading">${stats.bebop || 0}/8</strong></span>
+                    <span>🎺 Bebop: <strong class="theme-heading">${stats.bebop || 0}/9</strong></span>
                     <span>🎷 Temas: <strong class="theme-heading">${stats.tunes}/24</strong></span>
                 </div>
                 <span class="font-bold theme-heading">${stats.lessons}/${GUIDED_CURRICULUM.length} lecciones</span>
@@ -1181,7 +1181,7 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
                                     const tObj = REPERTOIRE_TUNES.find(t => t.id === l.tuneId);
                                     return `
                                         <button type="button" class="w-full text-left text-xs p-1.5 rounded-md flex items-center justify-between gap-2 transition-colors ${isCur ? 'bg-amber-500/20 font-bold theme-heading' : 'hover:bg-slate-400/10 theme-muted'}" data-lesson-jump="${lIdx}">
-                                            <span class="truncate">${isDone ? '✅' : (isCur ? '👉' : '○')} <strong>L${l.num}.</strong> ${l.title} · <em class="text-[10px] opacity-80">Bebop BH${Math.min(8, Math.floor(lIdx / 3) + 1)}</em></span>
+                                            <span class="truncate">${isDone ? '✅' : (isCur ? '👉' : '○')} <strong>L${l.num}.</strong> ${l.title} · <em class="text-[10px] opacity-80">Bebop L${Math.min(9, Math.floor((lIdx * 9) / 24) + 1)}</em></span>
                                             <span class="text-[10px] opacity-80 whitespace-nowrap">${tObj ? tObj.title : ''}</span>
                                         </button>
                                     `;

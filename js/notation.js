@@ -952,7 +952,7 @@ function renderLeadSheetSVG(container, options) {
     const barsPerSystem = isMobileViewport ? 2 : 4;
     const systemCount = Math.ceil(leadSheetBars.length / barsPerSystem);
     const totalWidth = isMobileViewport ? 560 : 1040;
-    const systemHeight = 206;
+    const systemHeight = 238;
     const staveY = 54;
     const leftPad = 10;
     const rightPad = 12;
@@ -1225,7 +1225,7 @@ function renderLeadSheetSVG(container, options) {
                             if (showNotes) {
                                 appendSvgEl(svgEl, 'text', {
                                     x: nx,
-                                    y: 162,
+                                    y: 186,
                                     fill: highlightCol,
                                     stroke: 'none',
                                     'font-family': 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
@@ -1241,7 +1241,7 @@ function renderLeadSheetSVG(container, options) {
                                 if (intTxt) {
                                     appendSvgEl(svgEl, 'text', {
                                         x: nx,
-                                        y: showNotes ? 178 : 164,
+                                        y: showNotes ? 203 : 186,
                                         fill: ev.isChordTone ? colors.target : colors.approach,
                                         stroke: 'none',
                                         'font-family': 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
@@ -1263,7 +1263,7 @@ function renderLeadSheetSVG(container, options) {
                         const bx = noteStartX + 4 + ((b + 0.35) / beatsPerBar) * guideSpan;
                         appendSvgEl(svgEl, 'text', {
                             x: bx,
-                            y: 199,
+                            y: 222,
                             fill: colors.beatMuted,
                             stroke: 'none',
                             'font-family': 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
@@ -1329,9 +1329,9 @@ function renderLeadSheetSVG(container, options) {
                         'data-end-x': String(noteEndX - 6),
                         'data-slot-map': JSON.stringify(slotMap),
                         x1: String(noteStartX + 2),
-                        y1: '46',
+                        y1: '44',
                         x2: String(noteStartX + 2),
-                        y2: '150',
+                        y2: '166',
                         visibility: isActBar ? 'visible' : 'hidden'
                     });
                 }

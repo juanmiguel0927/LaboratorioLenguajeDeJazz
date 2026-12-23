@@ -180,6 +180,7 @@ function getSubFilterOptions(resourceType) {
         return [
             { value: 'all', label: 'Todo Bebop (Completo)' },
             { value: 'extras', label: 'Solo Notas de Paso (Pares/Impares)' },
+            { value: 'diatonic', label: 'Solo Rutina Diatónica (Tríadas 3illo y Cuatríadas)' },
             { value: 'sixdim', label: 'Solo Escalas 6 + °7' },
             { value: 'triplets', label: 'Solo 4 Normas, Tresillos y Pivoting' },
             { value: 'impMin', label: 'Solo Importante Menor y °7 en 3.ª' },
@@ -239,12 +240,13 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
     } else if (lessonConstraint && lessonConstraint.bebopLessonNum) {
         const bhNum = lessonConstraint.bebopLessonNum;
         bebopTechPool = ['extras'];
-        if (bhNum >= 3) bebopTechPool.push('sixdim');
-        if (bhNum >= 4) bebopTechPool.push('triplets');
-        if (bhNum >= 5) bebopTechPool.push('impMin');
-        if (bhNum >= 7) bebopTechPool.push('tritone', 'phrases');
+        if (bhNum >= 3) bebopTechPool.push('diatonic');
+        if (bhNum >= 4) bebopTechPool.push('sixdim');
+        if (bhNum >= 5) bebopTechPool.push('triplets');
+        if (bhNum >= 6) bebopTechPool.push('impMin');
+        if (bhNum >= 8) bebopTechPool.push('tritone', 'phrases');
     } else {
-        bebopTechPool = ['extras', 'sixdim', 'triplets', 'impMin', 'tritone', 'phrases'];
+        bebopTechPool = ['extras', 'diatonic', 'sixdim', 'triplets', 'impMin', 'tritone', 'phrases'];
     }
     const phraseBebopTechs = Array.from({ length: numPhrases }, () => pick(bebopTechPool));
     const phraseTypes = ['scales', 'chord-tones', 'approaches', 'bebop'];
@@ -259,19 +261,20 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
         if (effectiveType === 'bebop') {
             const tech = phraseBebopTechs[phraseIdx] || 'extras';
             const labels = {
-                extras: 'BH Notas+',
-                sixdim: 'BH 6+°7',
-                triplets: 'BH 3illo/Pivot',
-                impMin: 'BH Imp.Men+°7',
-                tritone: 'BH Tritono',
-                phrases: 'BH Frase 5-2'
+                extras: 'Bebop Notas+',
+                diatonic: 'Diat. 3illo/7.ª',
+                sixdim: 'Bebop 6+°7',
+                triplets: '3illo/Pivot',
+                impMin: 'Imp.Men+°7',
+                tritone: 'Tritono',
+                phrases: 'Frase 5-2'
             };
             return {
                 resourceType: 'bebop',
                 bebopTech: tech,
                 formulaId: [3, 2, 4, 5, 6][barIdx % 5],
                 phraseKey: ['5', '4', '3', '2'][barIdx % 4],
-                badge: labels[tech] || 'Bebop BH'
+                badge: labels[tech] || 'Bebop'
             };
         }
 

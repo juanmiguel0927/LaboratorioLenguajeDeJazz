@@ -1106,7 +1106,11 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
             let rawEvs = [];
             let tag = assign.badge || 'Bebop BH';
 
-            if (tech === 'sixdim' && typeof BARRY_FOUR_SCALES !== 'undefined' && typeof bebopSpell === 'function') {
+            if (tech === 'diatonic' && typeof buildBebopDiatonicBarEvents === 'function') {
+                const dia = buildBebopDiatonicBarEvents(bar, barIdx, `repd_${barIdx}`);
+                rawEvs = dia.events;
+                tag = dia.tag;
+            } else if (tech === 'sixdim' && typeof BARRY_FOUR_SCALES !== 'undefined' && typeof bebopSpell === 'function') {
                 const fk = (bar.chordType === 'm7' || bar.chordType === 'm7b5') ? 'min6dim' : (bar.chordType === '7' ? 'dom7dim' : 'maj6dim');
                 const def = BARRY_FOUR_SCALES[fk];
                 const rM = getMidiFromNoteName(`${bar.root}4`);
