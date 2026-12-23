@@ -1134,7 +1134,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                 tag = `Tritono ${triRoot}7`;
             } else if (tech === 'triplets' && typeof buildBarryFormulaEvents === 'function') {
                 rawEvs = buildBarryFormulaEvents(bar.root, assign.formulaId || 3, 1, bar.chordType, `rep${barIdx}`);
-                tag = '3illo/Pivot';
+                tag = 'Tresillo/Pivot';
             } else if (tech === 'impMin' && bar.chordType === '7' && typeof bebopSpell === 'function') {
                 const rM = getMidiFromNoteName(`${bar.root}4`);
                 const semis = [7, 10, 14, 17, 13, 10, 7, 4];

@@ -181,7 +181,7 @@ function getSubFilterOptions(resourceType) {
         return [
             { value: 'all', label: 'Todo Bebop (Completo)' },
             { value: 'extras', label: 'Solo Notas de Paso (Pares/Impares)' },
-            { value: 'diatonic', label: 'Solo Rutina Diatónica (Tríadas 3illo y Cuatríadas)' },
+            { value: 'diatonic', label: 'Solo Rutina Diatónica (Tríadas en Tresillo y Cuatríadas)' },
             { value: 'sixdim', label: 'Solo Escalas 6 + °7' },
             { value: 'triplets', label: 'Solo 4 Normas, Tresillos y Pivoting' },
             { value: 'impMin', label: 'Solo Importante Menor y °7 en 3.ª' },
@@ -265,9 +265,9 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
             const tech = phraseBebopTechs[phraseIdx] || 'extras';
             const labels = {
                 extras: 'Bebop Notas+',
-                diatonic: 'Diat. 3illo/7.ª',
+                diatonic: 'Diat. Tresillo/7.ª',
                 sixdim: 'Bebop 6+°7',
-                triplets: '3illo/Pivot',
+                triplets: 'Tresillo/Pivot',
                 impMin: 'Imp.Men+°7',
                 endings: 'Finales V7→I',
                 tritone: 'Tritono',

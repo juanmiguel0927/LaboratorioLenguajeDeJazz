@@ -140,7 +140,7 @@ const BEBOP_LESSONS = [
         drills: ['Tocar Mayor 6.ª Disminuida (I6 + II°7)', 'Tocar Menor 6.ª Disminuida (Im6 + II°7)', 'Tocar Dominante Disminuida y Dominante ♭5 Disminuida']
     },
     {
-        id: 'BH5', num: 5, short: 'L5 · 4 Normas/3illo',
+        id: 'BH5', num: 5, short: 'L5 · Tresillos',
         title: 'Lección 5 · Las 4 Normas de Utilización (Cuatríadas y Tresillos)',
         goal: 'Aplicar las 4 normas de utilización combinando ascensos de escala, cuatríadas diatónicas, semitono inferior a contratiempo y tresillos reales de corchea.',
         tuneId: 'oleo', defaultKey: 'Bb', repMode: 'formulas',
@@ -220,7 +220,7 @@ const BARRY_MELODIC_FORMULAS = [
     { id: 1, name: '1. Escala Simple', desc: 'Descenso con nota extra en 4/4 exacto.' },
     { id: 2, name: '2. Arpegio + Escala', desc: 'Sube arpegio 1–3–5–♭7 → baja escala.' },
     { id: 3, name: '3. Tresillo + Escala', desc: 'Tresillo real (3 notas en 1 pulso) → descenso.' },
-    { id: 4, name: '4. Aprox. + Arpegio (3illo)', desc: 'Aprox. cromática → arpegio en tresillo → descenso.' },
+    { id: 4, name: '4. Aprox. + Arpegio (Tresillo)', desc: 'Aprox. cromática → arpegio en tresillo → descenso.' },
     { id: 5, name: '5. Pivoting (Cambio de Octava)', desc: 'Salto de octava para mantener registro cómodo.' },
     { id: 6, name: '6. Arpegio Pivote', desc: 'Zigzag melódico 8↓–3–5–♭7 → resolución.' }
 ];
@@ -375,7 +375,7 @@ function buildBarryFormulaEvents(rootNote, formulaId, startDeg = 1, chordType = 
         const sUp = offsets[nextIdx] + (idx0 + 1 >= 7 ? 12 : 0) + (startDeg <= 2 ? 12 : 0);
         const tg = `tr3_${barUid}`;
         return [
-            { type: 'note', concertNote: sp(s0), duration: '8n', slots: 2 / 3, startSlot: 0, tupletGroup: tg, isTarget: true, degreeLabel: '3illo' },
+            { type: 'note', concertNote: sp(s0), duration: '8n', slots: 2 / 3, startSlot: 0, tupletGroup: tg, isTarget: true, degreeLabel: 'Tresillo' },
             { type: 'note', concertNote: sp(sUp), duration: '8n', slots: 2 / 3, startSlot: 0.67, tupletGroup: tg, isTarget: false, degreeLabel: '' },
             { type: 'note', concertNote: sp(s0), duration: '8n', slots: 2 / 3, startSlot: 1.33, tupletGroup: tg, isTarget: false, degreeLabel: '' },
             { type: 'note', concertNote: sp(s0 - 1, 'b'), duration: '8n', slots: 1, startSlot: 2, isTarget: true, degreeLabel: '+' },
@@ -509,8 +509,8 @@ function buildBebopDiatonicRoutineBars(rootNote, drillKey = 'triads') {
             return packBar(evs, rootNote, 'maj7', 'maj7', 'ionian', tag, barIdx);
         };
         return [
-            ...makeTriadBar(0, 0, 'Tríadas I–IV (3illo)'),
-            ...makeTriadBar(4, 1, 'Tríadas V–I (3illo)')
+            ...makeTriadBar(0, 0, 'Tríadas I–IV (Tresillo)'),
+            ...makeTriadBar(4, 1, 'Tríadas V–I (Tresillo)')
         ];
     }
 
@@ -558,7 +558,7 @@ function buildBebopDiatonicRoutineBars(rootNote, drillKey = 'triads') {
                 { type: 'note', concertNote: spMaj(degMidi(d + 5)), duration: '8n', slots: 1, isTarget: false, degreeLabel: '6' },
                 { type: 'note', concertNote: spMaj(degMidi(d + 4)), duration: '4n', slots: 2, isTarget: true, degreeLabel: '5' }
             ];
-            bars.push(...packBar(evs, chRoot, diaSyms[d], chType, scKey, `${diaRoman[d]} · CB+3illo`, d));
+            bars.push(...packBar(evs, chRoot, diaSyms[d], chType, scKey, `${diaRoman[d]} · CB + Tresillo`, d));
         }
         return bars;
     }
@@ -633,9 +633,9 @@ function buildBebopDiatonicRoutineBars(rootNote, drillKey = 'triads') {
         { type: 'note', concertNote: spMaj(degMidi(0)), duration: '4n', slots: 2, isTarget: true, degreeLabel: '1' }
     ];
     return [
-        ...packBar(bar1Evs, iiRoot, 'm7', 'm7', 'dorian', 'ii7 · CB+3illo', 0),
+        ...packBar(bar1Evs, iiRoot, 'm7', 'm7', 'dorian', 'ii7 · CB + Tresillo', 0),
         ...packBar(bar2Evs, vRoot, '7', '7', 'mixolydian', 'V7 · Pivot', 1),
-        ...packBar(bar3Evs, rootNote, 'maj7', 'maj7', 'ionian', 'IΔ7 · Tríada 3illo', 2),
+        ...packBar(bar3Evs, rootNote, 'maj7', 'maj7', 'ionian', 'IΔ7 · Tríada Tresillo', 2),
         ...packBar(bar4Evs, rootNote, 'maj7', 'maj7', 'ionian', 'IΔ7 · Res.', 3)
     ];
 }
@@ -658,7 +658,7 @@ function buildBebopDiatonicBarEvents(bar, variantSeed = 0, barUid = 'd') {
         const tg1 = `db1_${barUid}`;
         const tg2 = `db2_${barUid}`;
         return {
-            tag: 'Tríadas 3illo',
+            tag: 'Tríadas Tresillo',
             events: [
                 { type: 'note', concertNote: sp(degMidi(0)), duration: '8n', slots: 2 / 3, startSlot: 0, tupletGroup: tg1, isTarget: true, degreeLabel: '1' },
                 { type: 'note', concertNote: sp(degMidi(2)), duration: '8n', slots: 2 / 3, startSlot: 0.67, tupletGroup: tg1, isTarget: false, degreeLabel: '3' },
@@ -688,7 +688,7 @@ function buildBebopDiatonicBarEvents(bar, variantSeed = 0, barUid = 'd') {
     // Off-beat chromatic approach + triplet 1-3-5 -> 7-6-5 (exact 8 slots)
     const tg = `db3_${barUid}`;
     return {
-        tag: 'CB + 3illo',
+        tag: 'CB + Tresillo',
         events: [
             { type: 'rest', duration: '8n', slots: 1, startSlot: 0 },
             { type: 'note', concertNote: sp(degMidi(0) - 1, '#'), duration: '8n', slots: 1, startSlot: 1, isTarget: true, degreeLabel: 'CB' },
@@ -1268,7 +1268,7 @@ function buildFullBebopTuneLeadSheet(lesson) {
             } else {
                 const bestDeg = pickClosestStartDeg(bar.root, scKey, [1, 3, 5]);
                 rawEvents = buildBarryFormulaEvents(bar.root, seedShift % 2 === 0 ? 3 : 5, bestDeg, bar.chordType, `b${barIdx}`);
-                tag = seedShift % 2 === 0 ? '3illo + Esc' : 'Pivoting';
+                tag = seedShift % 2 === 0 ? 'Tresillo + Esc.' : 'Pivoting';
             }
         } else if (n === 8) {
             // L8: Esquemas V7->I y Finales de Frase Bebop (Endings en 1& y 3&)
@@ -1311,7 +1311,7 @@ function buildFullBebopTuneLeadSheet(lesson) {
             } else {
                 const bestDeg = pickClosestStartDeg(bar.root, scKey, [1, 3, 5, 6]);
                 rawEvents = buildBarryFormulaEvents(bar.root, 4, bestDeg, bar.chordType, `b${barIdx}`);
-                tag = 'Aprox+3illo';
+                tag = 'Aprox. + Tresillo';
             }
         } else {
             // L10: Integración Bebop Total — TODOS los recursos anteriores (incl. Rutina Diatónica I–VII y Finales/V7→I)!
@@ -1601,7 +1601,7 @@ function buildBarryL8IntegrationBars(rootNote, resourceKey = 'all') {
     }
     if (resourceKey === 'triplets') {
         const evs = buildBarryFormulaEvents(rootNote, 4, 1, '7', 'l8tr');
-        return packEventsIntoExact44Bars(evs, rootNote, '7', '7', 'mixolydian', 'Norma 3 · 3illo');
+        return packEventsIntoExact44Bars(evs, rootNote, '7', '7', 'mixolydian', 'Norma 3 · Tresillo');
     }
     if (resourceKey === 'pivot') {
         const evs = buildBarryFormulaEvents(rootNote, 5, 1, '7', 'l8pv');
@@ -1639,7 +1639,7 @@ function buildBarryL8IntegrationBars(rootNote, resourceKey = 'all') {
             })), rootNote, '6', 'maj7', 'ionian', 'I6 → VI7'
         );
         const b2 = packEventsIntoExact44Bars(
-            buildBarryFormulaEvents(viRoot, 3, 1, '7', 'ta2'), viRoot, '7', '7', 'mixolydian', 'VI7 (3illo)'
+            buildBarryFormulaEvents(viRoot, 3, 1, '7', 'ta2'), viRoot, '7', '7', 'mixolydian', 'VI7 (Tresillo)'
         );
         const b3 = packEventsIntoExact44Bars(
             buildBarryFormulaEvents(iiRoot, 2, 1, 'm7', 'ta3'), iiRoot, 'm7', 'm7', 'dorian', 'IIm7 (Arp)'
@@ -1661,7 +1661,7 @@ function buildBarryL8IntegrationBars(rootNote, resourceKey = 'all') {
         })), iiRoot, 'm7', 'm7', 'dorian', '1. Notas Paso'
     );
     const bar2 = packEventsIntoExact44Bars(
-        buildBarryFormulaEvents(vRoot, 4, 1, '7', 'l8b2'), vRoot, '7', '7', 'mixolydian', '2. 3illo + °7'
+        buildBarryFormulaEvents(vRoot, 4, 1, '7', 'l8b2'), vRoot, '7', '7', 'mixolydian', '2. Tresillo + °7'
     );
     const triLine = buildBarryExtraNotesLine(triRoot, 'dominant', 3, 0);
     const bar3 = packEventsIntoExact44Bars(
@@ -1781,7 +1781,7 @@ function renderBebopView() {
                 ['thirds', '1. Terceras Diatónicas'],
                 ['triads', '2. Tríadas en Tresillos (I–VII)'],
                 ['sevenths', '3. Cuatríadas 7.ª (IΔ–viiø)'],
-                ['chromTriplet', '4. Aprox. Contratiempo + 3illo'],
+                ['chromTriplet', '4. Aprox. Contratiempo + Tresillo'],
                 ['pivotDiatonic', '5. Arpegios con Pivoting'],
                 ['iivi', '6. Frase Bebop ii–V–I']
             ];
