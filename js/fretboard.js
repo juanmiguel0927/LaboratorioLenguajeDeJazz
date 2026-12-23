@@ -174,9 +174,21 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
     const readOffset = getFretboardReadOffset(instrument);
     const staffShift = (instrument === 'requinto') ? -5 : 0;
 
+    // Derive exact musical accidental spelling matching the transposed staff (e.g. Gmaj7 -> F#, NEVER Gb!)
+    const firstValidNote = concertNotes.find(n => typeof n === 'string');
+    const firstRootClean = firstValidNote ? firstValidNote.replace(/\d+$/, '') : 'C';
+    const trRootGuess = (staffShift !== 0 && typeof transposeChordRoot === 'function')
+        ? transposeChordRoot(firstRootClean, staffShift)
+        : firstRootClean;
+    const reqSpelled = (staffShift !== 0 && typeof transposeSequenceForInstrument === 'function')
+        ? transposeSequenceForInstrument(concertNotes.filter(n => typeof n === 'string'), 'Requinto', null, trRootGuess)
+        : null;
+    let reqSpellIdx = 0;
+
     let lastStrIdx = 3;
     concertNotes.forEach((n, idx) => {
         if (!n || typeof n !== 'string') return;
+        const spelledForReq = reqSpelled ? reqSpelled[reqSpellIdx++] : null;
         const targetWrittenMidi = getMidiFromNoteName(n) + staffShift;
         const targetWrittenPc = ((targetWrittenMidi % 12) + 12) % 12;
 
@@ -205,7 +217,7 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
             const lbl = degreeLabels[idx] || '';
             const concertPc = ((getMidiFromNoteName(n) % 12) + 12) % 12;
             const writtenNoteName = staffShift !== 0
-                ? formatNoteName(`${MIDI_TO_FLAT[targetWrittenPc]}4`, namingMode, false)
+                ? formatNoteName(spelledForReq || `${MIDI_TO_SHARP[targetWrittenPc]}4`, namingMode, false)
                 : formatNoteName(n, namingMode, false);
             const role = (typeof getHarmonicRoleForLabel === 'function')
                 ? getHarmonicRoleForLabel(lbl)
@@ -254,17 +266,21 @@ function renderFretboardWidget(container, options = {}) {
     const playedPositions = pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode, instrument);
     const playedPcs = new Set(concertNotes.filter(n => typeof n === 'string').map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
 
-    // 2. Background scale pitch classes (in WRITTEN pitch for Requinto so scale dots match the transposed staff!)
+    // 2. Background scale pitch classes (in WRITTEN pitch for Requinto with exact enharmonic spelling!)
     const scalePcNames = new Map();
     const bgShift = (instrument === 'requinto') ? -5 : 0;
-    const bgSources = scaleNotes.length ? scaleNotes : concertNotes;
-    bgSources.forEach(n => {
-        if (!n || typeof n !== 'string') return;
+    const bgSources = (scaleNotes.length ? scaleNotes : concertNotes).filter(n => typeof n === 'string');
+    const bgFirstRoot = bgSources[0] ? bgSources[0].replace(/\d+$/, '') : 'C';
+    const bgTrRoot = (bgShift !== 0 && typeof transposeChordRoot === 'function')
+        ? transposeChordRoot(bgFirstRoot, bgShift)
+        : bgFirstRoot;
+    const bgSpelled = (bgShift !== 0 && typeof transposeSequenceForInstrument === 'function')
+        ? transposeSequenceForInstrument(bgSources, 'Requinto', null, bgTrRoot)
+        : bgSources;
+    bgSources.forEach((n, idx) => {
         const wPc = (((getMidiFromNoteName(n) + bgShift) % 12) + 12) % 12;
         if (!scalePcNames.has(wPc)) {
-            scalePcNames.set(wPc, bgShift !== 0
-                ? formatNoteName(`${MIDI_TO_FLAT[wPc]}4`, namingMode, false)
-                : formatNoteName(n, namingMode, false));
+            scalePcNames.set(wPc, formatNoteName(bgSpelled[idx] || n, namingMode, false));
         }
     });
 
