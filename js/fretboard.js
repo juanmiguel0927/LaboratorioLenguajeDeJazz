@@ -37,12 +37,12 @@ const FRETBOARD_TUNINGS = {
 };
 
 const FRETBOARD_ZONES = {
-    zone1: { label: 'Zona 1 (Tr. 0–4)', minFret: 0, maxFret: 4, baseFret: 1 },
-    zone2: { label: 'Zona 2 (Tr. 3–7)', minFret: 3, maxFret: 7, baseFret: 4 },
-    zone3: { label: 'Zona 3 (Tr. 5–9)', minFret: 5, maxFret: 9, baseFret: 5 },
-    zone4: { label: 'Zona 4 (Tr. 7–12)', minFret: 7, maxFret: 12, baseFret: 8 },
-    zone5: { label: 'Zona 5 (Tr. 10–15)', minFret: 10, maxFret: 15, baseFret: 11 },
-    all:   { label: 'Todo (0–15)', minFret: 0, maxFret: 15, baseFret: 1 }
+    zone1: { label: 'Zona 1 (Tr. 1–5)', minFret: 1, maxFret: 5, baseFret: 1, showOpenGutter: true },
+    zone2: { label: 'Zona 2 (Tr. 3–7)', minFret: 3, maxFret: 7, baseFret: 4, showOpenGutter: false },
+    zone3: { label: 'Zona 3 (Tr. 5–9)', minFret: 5, maxFret: 9, baseFret: 5, showOpenGutter: false },
+    zone4: { label: 'Zona 4 (Tr. 7–12)', minFret: 7, maxFret: 12, baseFret: 8, showOpenGutter: false },
+    zone5: { label: 'Zona 5 (Tr. 10–15)', minFret: 10, maxFret: 15, baseFret: 11, showOpenGutter: false },
+    all:   { label: 'Todo (1–15)', minFret: 1, maxFret: 15, baseFret: 1, showOpenGutter: true }
 };
 
 function computeFingerForFret(fret, zoneObj) {
@@ -55,16 +55,18 @@ function computeFingerForFret(fret, zoneObj) {
 }
 
 /**
- * Picks the SINGLE most ergonomic fret position (stringIdx, fret) inside `zone`
- * for each played note in `concertNotes`, so ONLY the exact played positions shine at 100%!
+ * Picks the SINGLE most ergonomic CLOSED (fretted, no open strings!) position inside `zone`
+ * for each played note in `concertNotes`, so jazz fingerings (1–4) are 100% movable!
  */
 function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode) {
     const playedMap = new Map(); // key: `${stringNum}-${fret}` -> info
     const targetPcs = new Set(targetNotes.map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
 
-    // Find optimal octave shift so the phrase sits cleanly inside the zone's pitch range
-    const zoneMinMidi = tuning.strings[tuning.strings.length - 1].openMidi + zone.minFret;
-    const zoneMaxMidi = tuning.strings[0].openMidi + zone.maxFret;
+    // Closed fretted range strictly >= 1 (never forcing open strings as primary jazz fingering!)
+    const fMin = Math.max(1, zone.minFret);
+    const fMax = zone.maxFret;
+    const zoneMinMidi = tuning.strings[tuning.strings.length - 1].openMidi + fMin;
+    const zoneMaxMidi = tuning.strings[0].openMidi + fMax;
     const rawMidis = concertNotes.filter(n => typeof n === 'string').map(getMidiFromNoteName);
     let octShift = 0;
     if (rawMidis.length) {
@@ -84,12 +86,12 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
         let bestScore = 9999;
 
         tuning.strings.forEach((str, sIdx) => {
-            for (let f = zone.minFret; f <= zone.maxFret; f++) {
+            for (let f = fMin; f <= fMax; f++) {
                 const m = str.openMidi + f;
                 if (((m % 12) + 12) % 12 !== pc) continue;
                 const octPenalty = Math.abs(m - targetMidi) * 3;
                 const strDist = Math.abs(sIdx - lastStrIdx) * 2;
-                const centerFret = (zone.minFret + zone.maxFret) / 2;
+                const centerFret = (fMin + fMax) / 2;
                 const fretDist = Math.abs(f - centerFret);
                 const score = octPenalty + strDist + fretDist;
                 if (score < bestScore) {
@@ -136,12 +138,14 @@ function renderFretboardWidget(container, options = {}) {
 
     const tuning = FRETBOARD_TUNINGS[instrument] || FRETBOARD_TUNINGS.guitar;
     const zone = FRETBOARD_ZONES[zoneKey] || FRETBOARD_ZONES.zone1;
-    const fretStart = zone.minFret;
+    const fretStart = Math.max(1, zone.minFret);
     const fretEnd = zone.maxFret;
     const fretCount = fretEnd - fretStart + 1;
+    const showOpenGutter = Boolean(zone.showOpenGutter);
 
-    // 1. Exact ergonomic played positions (100% opaque, bright, with fingering 0-4!)
+    // 1. Exact ergonomic CLOSED played positions (100% opaque, bright, fingering 1-4, NO forced open strings!)
     const playedPositions = pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode);
+    const playedPcs = new Set(concertNotes.filter(n => typeof n === 'string').map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
 
     // 2. Background scale pitch classes (translucent / muted for harmonic context!)
     const scalePcNames = new Map();
@@ -158,10 +162,25 @@ function renderFretboardWidget(container, options = {}) {
     const fretHeaders = [];
     for (let f = fretStart; f <= fretEnd; f++) {
         const inlayMark = f === 12 ? ' ••' : (singleInlays.includes(f) ? ' •' : '');
-        fretHeaders.push(`<div class="fb-fret-num">${f === 0 ? 'Aire' : f}${inlayMark}</div>`);
+        fretHeaders.push(`<div class="fb-fret-num">${f}${inlayMark}</div>`);
     }
 
     const rowsHtml = tuning.strings.map((str, sIdx) => {
+        // Optional narrow Open-String gutter OUTSIDE the ivory nut (shows open string ONLY as possible/optional!)
+        const openPc = ((str.openMidi % 12) + 12) % 12;
+        const openNoteSharp = `${MIDI_TO_SHARP[openPc]}${Math.floor(str.openMidi / 12) - 1}`;
+        const openIsPlayed = playedPcs.has(openPc);
+        const openScaleName = scalePcNames.get(openPc);
+        let openGutterHtml = '';
+        if (showOpenGutter) {
+            const openBtn = openIsPlayed
+                ? `<button type="button" class="fb-open-opt fb-open-opt-played" data-fb-note="${openNoteSharp}" data-fb-pc="${openPc}" title="Cuerda ${str.num} al aire (opcional): ${openScaleName || formatNoteName(str.name, namingMode, false)}">○</button>`
+                : (openScaleName
+                    ? `<button type="button" class="fb-open-opt" data-fb-note="${openNoteSharp}" data-fb-pc="${openPc}" title="Cuerda ${str.num} al aire (nota de escala): ${openScaleName}">○</button>`
+                    : `<span class="fb-open-none">·</span>`);
+            openGutterHtml = `<div class="fb-open-gutter">${openBtn}</div>`;
+        }
+
         const cells = [];
         for (let f = fretStart; f <= fretEnd; f++) {
             const midi = str.openMidi + f;
@@ -193,7 +212,6 @@ function renderFretboardWidget(container, options = {}) {
                     </button>
                 `;
             } else if (scaleBgName) {
-                // Other notes belonging to the scale: subtly translucent so played notes stand out cleanly!
                 dotHtml = `
                     <button type="button" class="fb-dot fb-dot-scale-bg" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-pc="${pc}" title="${scaleBgName} (escala) · Cuerda ${str.num} Traste ${f}">
                         <span class="fb-dot-note">${scaleBgName}</span>
@@ -204,7 +222,7 @@ function renderFretboardWidget(container, options = {}) {
             }
 
             cells.push(`
-                <div class="fb-cell ${f === 0 ? 'fb-nut' : ''}" style="--str-gauge: ${str.gauge}px;">
+                <div class="fb-cell" style="--str-gauge: ${str.gauge}px;">
                     ${inlayHtml}
                     ${dotHtml}
                 </div>
@@ -213,7 +231,8 @@ function renderFretboardWidget(container, options = {}) {
         return `
             <div class="fb-row">
                 <div class="fb-string-label">${str.num}ª ${formatNoteName(str.name, namingMode, false)}</div>
-                <div class="fb-frets-grid" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
+                ${openGutterHtml}
+                <div class="fb-frets-grid ${showOpenGutter ? 'fb-after-nut' : ''}" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
                     ${cells.join('')}
                 </div>
             </div>
@@ -234,7 +253,8 @@ function renderFretboardWidget(container, options = {}) {
                 <div class="fb-board">
                     <div class="fb-header-row">
                         <div class="fb-string-label">Cda</div>
-                        <div class="fb-frets-grid" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
+                        ${showOpenGutter ? '<div class="fb-open-gutter-hdr" title="Cuerda al aire (opcional)">0</div>' : ''}
+                        <div class="fb-frets-grid ${showOpenGutter ? 'fb-after-nut' : ''}" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
                             ${fretHeaders.join('')}
                         </div>
                     </div>
@@ -242,7 +262,7 @@ function renderFretboardWidget(container, options = {}) {
                 </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] theme-muted">
-                <span><strong>Brillantes + número (0–4):</strong> notas tocadas · <span class="opacity-60"><strong>Opacas:</strong> otras notas de la escala</span></span>
+                <span><strong>Brillantes (1–4):</strong> digitación cerrada transportable · <strong>○</strong> cuerda al aire posible · <span class="opacity-60"><strong>Opacas:</strong> resto de la escala</span></span>
                 ${instrument === 'requinto' ? '<span class="font-semibold text-amber-600">Requinto: suena 4.ª justa arriba (+5 st) respecto a la guitarra</span>' : ''}
             </div>
         </div>

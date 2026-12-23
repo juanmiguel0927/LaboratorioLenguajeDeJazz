@@ -1526,3 +1526,53 @@ body.desktop-score-fullscreen .app-shell {
     transform: scale(1.18);
     box-shadow: 0 0 14px rgba(255, 46, 147, 0.95);
 }
+
+/* Narrow Open-String Gutter OUTSIDE the Ivory Bone Nut (never looks like a fret box!) */
+.fb-open-gutter-hdr,
+.fb-open-gutter {
+    width: 28px;
+    min-width: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #18100A;
+}
+.fb-open-gutter-hdr {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #A8A29E;
+}
+.fb-after-nut {
+    border-left: 6px solid #F5EFE6;
+    box-shadow: inset 3px 0 6px rgba(0, 0, 0, 0.45);
+}
+.fb-open-opt {
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+.fb-open-opt-played {
+    border-color: #FBBF24;
+    color: #FDE68A;
+    opacity: 0.85;
+}
+.fb-open-opt:hover {
+    opacity: 1;
+    background: rgba(251, 191, 36, 0.25);
+    transform: scale(1.12);
+}
+.fb-open-none {
+    color: rgba(255, 255, 255, 0.2);
+    font-size: 0.7rem;
+}
