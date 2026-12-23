@@ -2119,8 +2119,8 @@ function renderBebopView() {
             : activeConcertNotes;
 
         const pianoEl = mainCard.querySelector('.piano-container');
-        if (pianoEl && typeof createPianoKeyboard === 'function') {
-            createPianoKeyboard(pianoEl, activeConcertNotes, targetConcertNotes, noteNamingMode);
+        if (pianoEl && typeof createPiano === 'function') {
+            createPiano(pianoEl);
             if (typeof paintPianoHarmonicRoles === 'function') {
                 paintPianoHarmonicRoles(pianoEl, activeConcertNotes, degreeLabels);
             }
