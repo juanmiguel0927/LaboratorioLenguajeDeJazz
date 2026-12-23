@@ -321,16 +321,19 @@ function triggerBackingStep(time) {
                 });
                 if (typeof refreshAllNotationViews === 'function') refreshAllNotationViews();
             }
-            if (typeof isPlaying !== 'undefined' && isPlaying) return;
+            if (typeof window !== 'undefined') {
+                window._activeBackingBarAudioTime = time;
+            }
             const scalesActive = document.getElementById('tab-scales')?.classList.contains('active');
             const tonesActive = document.getElementById('tab-chord-tones')?.classList.contains('active');
             const labActive = document.getElementById('tab-lab')?.classList.contains('active');
             if (scalesActive) {
-                // ALWAYS trigger scale playback so notes light up even when audio is muted!
+                // ALWAYS trigger scale bar (Bar 1..N) — plays audio when ON, lights up silently when muted!
                 document.getElementById('play-chord-scale-btn')?.click();
-            } else if (tonesActive && melodyAllowedThisBar) {
+            } else if (tonesActive) {
+                // ALWAYS trigger combination bar (Bar 1..N) — plays audio when ON, lights up silently when muted!
                 document.getElementById('play-chord-tones-btn')?.click();
-            } else if (labActive && melodyAllowedThisBar) {
+            } else if (labActive) {
                 const btn = document.querySelector('#approach-card-container .target-button.active-target')
                     || document.querySelector('#approach-card-container .target-button');
                 if (btn) btn.click();

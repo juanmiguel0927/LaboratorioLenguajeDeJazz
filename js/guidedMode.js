@@ -775,25 +775,27 @@ async function triggerUnifiedGuidedPlay() {
         else setBackingStyle('swing');
     }
 
-    // Start coherent rhythm section automatically if enabled (works for Escalas, Combinaciones, Aproximaciones & Tema!)
-    if ((guidedWithBackingTrack || guidedMicroStep === 5) && guidedMicroStep !== 4 && guidedMicroStep !== 3 && typeof toggleBackingTrack === 'function' && !backingRunning) {
+    // Start coherent rhythm section automatically if enabled (backingTrack triggers Bar 1..N cleanly with ZERO double-trigger!)
+    const wantsBacking = (guidedWithBackingTrack || guidedMicroStep === 5) && guidedMicroStep !== 4 && guidedMicroStep !== 3;
+    if (wantsBacking && typeof toggleBackingTrack === 'function' && !backingRunning) {
         await toggleBackingTrack();
     }
 
-    // Trigger melody guide (scale / combination / approach / bebop / ear) unless muted by user
-    const melodyOn = typeof backingLayers === 'undefined' || backingLayers.melody;
-    if (guidedMicroStep === 0 && melodyOn) {
-        document.getElementById('play-chord-scale-btn')?.click();
-    } else if (guidedMicroStep === 1 && melodyOn) {
-        document.getElementById('play-chord-tones-btn')?.click();
-    } else if (guidedMicroStep === 2 && melodyOn) {
-        const btn = document.querySelector('#approach-card-container .target-button.active-target')
-            || document.querySelector('#approach-card-container .target-button');
-        if (btn) btn.click();
-    } else if (guidedMicroStep === 3) {
-        document.getElementById('bebop-sticky-play-btn')?.click();
-    } else if (guidedMicroStep === 4) {
-        if (typeof startEarTrainerGame === 'function') startEarTrainerGame();
+    // Only trigger single-shot playback directly when backingTrack is NOT driving the bar loop (or for Bebop / Ear)
+    if (!backingRunning) {
+        if (guidedMicroStep === 0) {
+            document.getElementById('play-chord-scale-btn')?.click();
+        } else if (guidedMicroStep === 1) {
+            document.getElementById('play-chord-tones-btn')?.click();
+        } else if (guidedMicroStep === 2) {
+            const btn = document.querySelector('#approach-card-container .target-button.active-target')
+                || document.querySelector('#approach-card-container .target-button');
+            if (btn) btn.click();
+        } else if (guidedMicroStep === 3) {
+            document.getElementById('bebop-sticky-play-btn')?.click();
+        } else if (guidedMicroStep === 4) {
+            if (typeof startEarTrainerGame === 'function') startEarTrainerGame();
+        }
     }
 
     setTimeout(() => {

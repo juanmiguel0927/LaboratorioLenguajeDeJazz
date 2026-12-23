@@ -130,14 +130,19 @@ function getActiveHarmonyContext() {
     };
 }
 
+let customPatternRunId = 0;
+
 /**
- * Plays an arbitrary array of concert notes with custom per-note durations,
- * highlighting both the staff SVG (`data-note-index`) and piano keys.
+ * Plays an arbitrary array of concert notes with sample-accurate Web Audio scheduling,
+ * lighting BOTH the staff SVG, piano keys & guitar/requinto fretboard (even when `muteAudio: true`!).
+ * Never gets blocked by a previous bar finishing 5ms late (uses `customPatternRunId`!).
  */
 async function playCustomPattern(concertNotes, durations, containerCard, chordRoot, chordType, options = {}) {
     const muteAudio = options.muteAudio === true;
     if (!muteAudio && !isAudioReady && typeof initializeAudio === 'function') await initializeAudio();
-    if ((!muteAudio && !isAudioReady) || isPlaying || !concertNotes.length) return;
+    if ((!muteAudio && !isAudioReady) || !concertNotes.length || !containerCard) return;
+
+    const myRunId = ++customPatternRunId;
     isPlaying = true;
 
     try {
@@ -150,24 +155,31 @@ async function playCustomPattern(concertNotes, durations, containerCard, chordRo
         const notationContainer = containerCard.querySelector('.notation-svg-wrapper');
         const isBackingOn = typeof backingRunning !== 'undefined' && backingRunning;
 
+        const baseAudioTime = (typeof options.barStartTime === 'number' && options.barStartTime >= Tone.now() - 0.15)
+            ? options.barStartTime
+            : ((typeof window !== 'undefined' && typeof window._activeBackingBarAudioTime === 'number' && window._activeBackingBarAudioTime >= Tone.now() - 0.15)
+                ? window._activeBackingBarAudioTime
+                : Tone.now() + 0.015);
+        if (typeof window !== 'undefined') window._activeBackingBarAudioTime = null;
+
         if (!muteAudio && !isBackingOn && chordRoot && CHORD_FORMULAS[chordType]) {
             const chordTones = CHORD_FORMULAS[chordType].intervals.map(i =>
                 getNoteWithOctave(getMidiFromNoteName(chordRoot + '3') + i, [])
             );
             const deepBass = typeof getDeepBassNote === 'function' ? getDeepBassNote(chordRoot) : `${chordRoot}2`;
-            if (bassSynth) bassSynth.triggerAttackRelease(deepBass, '1m');
-            if (typeof triggerCompChord === 'function') triggerCompChord(chordTones, '1m', Tone.now(), 0.30);
+            if (bassSynth) bassSynth.triggerAttackRelease(deepBass, '1m', baseAudioTime);
+            if (typeof triggerCompChord === 'function') triggerCompChord(chordTones, '1m', baseAudioTime, 0.30);
         }
 
+        let cursorSec = 0;
         for (let i = 0; i < concertNotes.length; i++) {
             const item = concertNotes[i];
             const durKey = durations[i] || '8n';
             const stepSec = durMap[durKey] || (quarterSec / 2);
+            const noteTime = baseAudioTime + cursorSec;
+            cursorSec += stepSec;
 
-            if (item && item.type === 'rest') {
-                await new Promise(r => setTimeout(r, stepSec * 1000));
-                continue;
-            }
+            if (item && item.type === 'rest') continue;
 
             const note = typeof item === 'string' ? item : item.note;
             const noteIdx = typeof item === 'string' ? i : item.noteIndex;
@@ -178,53 +190,51 @@ async function playCustomPattern(concertNotes, durations, containerCard, chordRo
             // Play audio ONLY if not muted; visual lighting ALWAYS runs!
             if (!muteAudio) {
                 if (typeof triggerLeadNote === 'function') {
-                    triggerLeadNote(note, durKey, Tone.now(), isHighlightTarget ? 0.92 : 0.8);
+                    triggerLeadNote(note, durKey, noteTime, isHighlightTarget ? 0.92 : 0.8);
                 } else if (synth) {
-                    synth.triggerAttackRelease(note, durKey, Tone.now());
+                    synth.triggerAttackRelease(note, durKey, noteTime);
                 }
             }
 
-            // ALWAYS illuminate piano key & fretboard dot (even when audio is muted!)
-            if (pianoContainer) {
-                const key = pianoContainer.querySelector(`[data-note="${note}"]`) ||
-                            pianoContainer.querySelector(`[data-note-flat="${note}"]`);
-                if (key) {
-                    const cls = isHighlightTarget ? 'key-highlight-target' : 'key-highlight-approach';
-                    key.classList.add(cls);
-                    setTimeout(() => key.classList.remove(cls), Math.max(120, stepSec * 900));
+            const drawDurMs = Math.max(110, Math.round(stepSec * 900));
+            Tone.Draw.schedule(() => {
+                if (myRunId !== customPatternRunId) return;
+                if (pianoContainer) {
+                    const key = pianoContainer.querySelector(`[data-note="${note}"]`) ||
+                                pianoContainer.querySelector(`[data-note-flat="${note}"]`);
+                    if (key) {
+                        const cls = isHighlightTarget ? 'key-highlight-target' : 'key-highlight-approach';
+                        key.classList.add(cls);
+                        setTimeout(() => key.classList.remove(cls), drawDurMs);
+                    }
                 }
-            }
-            if (typeof highlightFretboardNote === 'function') {
-                highlightFretboardNote(containerCard, note, Math.max(120, stepSec * 900));
-            }
-
-            // ALWAYS illuminate VexFlow notehead on the staff (even when audio is muted!)
-            if (notationContainer) {
-                const groups = notationContainer.querySelectorAll(`[data-note-index="${noteIdx}"]`);
-                groups.forEach(g => {
-                    const cls = isHighlightTarget ? 'playing-target' : 'playing-approach';
-                    g.classList.add(cls);
-                    g.classList.add('playing-note-active');
-                    setTimeout(() => {
-                        g.classList.remove(cls);
-                        g.classList.remove('playing-note-active');
-                    }, Math.max(120, stepSec * 920));
-                });
-            }
-
-            // Highlight matching chip in note-display without wiping the role-colored chips!
-            if (noteDisplay) {
-                const chips = noteDisplay.querySelectorAll('span');
-                if (chips[noteIdx]) {
-                    chips[noteIdx].classList.add('ring-2', 'ring-amber-500', 'scale-105');
-                    setTimeout(() => chips[noteIdx]?.classList.remove('ring-2', 'ring-amber-500', 'scale-105'), Math.max(120, stepSec * 900));
+                if (typeof highlightFretboardNote === 'function') {
+                    highlightFretboardNote(containerCard, note, drawDurMs);
                 }
-            }
-
-            await new Promise(r => setTimeout(r, stepSec * 1000));
+                if (notationContainer) {
+                    const groups = notationContainer.querySelectorAll(`[data-note-index="${noteIdx}"]`);
+                    groups.forEach(g => {
+                        const cls = isHighlightTarget ? 'playing-target' : 'playing-approach';
+                        g.classList.add(cls, 'playing-note-active');
+                        setTimeout(() => g.classList.remove(cls, 'playing-note-active'), drawDurMs);
+                    });
+                }
+                if (noteDisplay) {
+                    const chips = noteDisplay.querySelectorAll('span');
+                    if (chips[noteIdx]) {
+                        chips[noteIdx].classList.add('ring-2', 'ring-amber-500', 'scale-105');
+                        setTimeout(() => chips[noteIdx]?.classList.remove('ring-2', 'ring-amber-500', 'scale-105'), drawDurMs);
+                    }
+                }
+            }, noteTime);
         }
+
+        const totalWaitMs = Math.max(80, Math.round(((baseAudioTime - Tone.now()) + cursorSec) * 1000));
+        await new Promise(r => setTimeout(r, totalWaitMs));
     } finally {
-        isPlaying = false;
+        if (myRunId === customPatternRunId) {
+            isPlaying = false;
+        }
     }
 }
 
@@ -577,9 +587,10 @@ function renderChordTonesView() {
     });
 
     const playCurrentChordToneSelection = () => {
+        const muteAudio = typeof backingLayers !== 'undefined' && !backingLayers.melody;
         if (chordToneViewMode === 'arpeggio') {
             const durs = concertArpeggio.map(() => '4n');
-            playCustomPattern(concertArpeggio, durs, card, harmony.root, harmony.chordKey);
+            playCustomPattern(concertArpeggio, durs, card, harmony.root, harmony.chordKey, { muteAudio });
         } else {
             const rhythm = CHORD_TONE_RHYTHMS[selectedChordToneRhythm] || CHORD_TONE_RHYTHMS.half;
             const totalAttacks = rhythm.events.filter(e => e.type === 'note').length;
@@ -598,7 +609,7 @@ function renderChordTonesView() {
                 return item;
             });
             const durs = rhythm.events.map(ev => ev.duration);
-            playCustomPattern(seq, durs, card, harmony.root, harmony.chordKey);
+            playCustomPattern(seq, durs, card, harmony.root, harmony.chordKey, { muteAudio });
         }
     };
 
