@@ -1104,7 +1104,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
             const scKey = bar.scaleType || (sType === 'dominant' ? 'mixolydian' : (sType === 'minor' ? 'dorian' : 'ionian'));
             const tech = assign.bebopTech || 'extras';
             let rawEvs = [];
-            let tag = assign.badge || 'Bebop BH';
+            let tag = assign.badge || 'Bebop';
 
             if (tech === 'diatonic' && typeof buildBebopDiatonicBarEvents === 'function') {
                 const dia = buildBebopDiatonicBarEvents(bar, barIdx, `repd_${barIdx}`);
@@ -1123,7 +1123,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                     duration: '8n', slots: 1, startSlot: i,
                     isTarget: def.chordIdx.includes(i), degreeLabel: def.degrees[i]
                 }));
-                tag = 'BH 6+°7';
+                tag = 'Escala 6+°7';
             } else if (tech === 'tritone' && bar.chordType === '7' && typeof buildBarryExtraNotesLine === 'function') {
                 const triRoot = transposeChordRoot(bar.root, 6);
                 const line = buildBarryExtraNotesLine(triRoot, 'dominant', 3, 0);
@@ -1131,10 +1131,10 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                     type: 'note', concertNote: cn, duration: '8n', slots: 1, startSlot: i,
                     isTarget: line.extraFlags[i] || i === 7, degreeLabel: line.labels[i]
                 }));
-                tag = `BH Tritono ${triRoot}7`;
+                tag = `Tritono ${triRoot}7`;
             } else if (tech === 'triplets' && typeof buildBarryFormulaEvents === 'function') {
                 rawEvs = buildBarryFormulaEvents(bar.root, assign.formulaId || 3, 1, bar.chordType, `rep${barIdx}`);
-                tag = 'BH 3illo/Pivot';
+                tag = '3illo/Pivot';
             } else if (tech === 'impMin' && bar.chordType === '7' && typeof bebopSpell === 'function') {
                 const rM = getMidiFromNoteName(`${bar.root}4`);
                 const semis = [7, 10, 14, 17, 13, 10, 7, 4];
@@ -1144,23 +1144,23 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                     duration: '8n', slots: 1, startSlot: i,
                     isTarget: i === 0 || i === 4 || i === 7, degreeLabel: lbls[i]
                 }));
-                tag = 'BH Imp.Men+°7';
+                tag = 'Imp.Men+°7';
             } else if (tech === 'phrases' && bar.chordType === '7' && typeof buildBarryTroublePhraseEvents === 'function') {
                 const phr = buildBarryTroublePhraseEvents(bar.root, assign.phraseKey || '2');
                 rawEvs = phr.events.slice(0, 8);
                 if (rawEvs.length < 8) rawEvs.push(...buildRestsForRange(rawEvs.length, 8));
-                tag = `BH Frase ${assign.phraseKey || '2'}`;
+                tag = `Frase ${assign.phraseKey || '2'}`;
             } else if (barIdx % 2 === 1 && typeof buildIdiomaticJazzMotif === 'function') {
                 const motif = buildIdiomaticJazzMotif(bar, prevBarLastConcertMidi, barIdx);
                 rawEvs = motif.events;
-                tag = `BH ${motif.tag}`;
+                tag = motif.tag;
             } else if (typeof buildBarryExtraNotesLine === 'function') {
                 const line = buildBarryExtraNotesLine(bar.root, sType, (barIdx % 2 === 0) ? 1 : 3, 0);
                 rawEvs = line.notes.slice(0, 8).map((cn, i) => ({
                     type: 'note', concertNote: cn, duration: '8n', slots: 1, startSlot: i,
                     isTarget: line.extraFlags[i] || i === 7, degreeLabel: line.labels[i]
                 }));
-                tag = 'BH Notas+';
+                tag = 'Notas Paso+';
             }
 
             // Fluent bar-to-bar connection (zero abrupt quarter-note halts mid-phrase!)
