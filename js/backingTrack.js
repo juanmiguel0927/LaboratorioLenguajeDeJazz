@@ -49,44 +49,44 @@ function initBackingSynths() {
     const pianoHP = new Tone.Filter(240, 'highpass').connect(bus);
     const pianoFilter = new Tone.Filter(2100, 'lowpass').connect(pianoHP);
     backingPiano = new Tone.PolySynth(Tone.Synth, {
-        volume: mobile ? -16 : -17,
+        volume: mobile ? -18 : -17,
         oscillator: { type: 'triangle' },
-        envelope: { attack: 0.016, decay: 0.34, sustain: 0.16, release: mobile ? 0.32 : 0.5 }
+        envelope: { attack: 0.02, decay: 0.32, sustain: 0.14, release: mobile ? 0.28 : 0.5 }
     }).connect(pianoFilter);
     backingPiano.maxPolyphony = mobile ? 8 : 16;
 
-    // Click-free Acoustic Upright Walking Bass on DRY bus (PolySynth eliminates MonoSynth beat-retrigger pops!)
+    // Click-free Acoustic Upright Walking Bass on DRY bus (pure sine on mobile = zero speaker buzz/clipping!)
     const bassFilter = new Tone.Filter({ frequency: 380, type: 'lowpass', Q: 0.7 }).connect(dry);
     backingBass = new Tone.PolySynth(Tone.Synth, {
-        volume: mobile ? -13 : -10,
-        oscillator: { type: 'triangle' },
-        envelope: { attack: 0.018, decay: 0.26, sustain: 0.24, release: 0.2 }
+        volume: mobile ? -14 : -10,
+        oscillator: { type: mobile ? 'sine' : 'triangle' },
+        envelope: { attack: 0.022, decay: 0.24, sustain: 0.22, release: 0.18 }
     }).connect(bassFilter);
     backingBass.maxPolyphony = 4;
     backingBassSub = null;
 
-    // Gentle Jazz Kick Drum (softer attack & higher floor on mobile so phone speakers NEVER clip!)
+    // Gentle Jazz Kick Drum (softer attack & level on mobile so phone speakers NEVER clip!)
     backingKick = new Tone.MembraneSynth({
-        volume: mobile ? -24 : -18,
+        volume: mobile ? -28 : -18,
         pitchDecay: 0.035,
-        octaves: mobile ? 1.8 : 2.8,
-        envelope: { attack: mobile ? 0.01 : 0.004, decay: 0.14, sustain: 0, release: 0.08 }
+        octaves: mobile ? 1.5 : 2.8,
+        envelope: { attack: mobile ? 0.012 : 0.004, decay: 0.12, sustain: 0, release: 0.08 }
     }).connect(dry);
 
-    // Crisp Jazz Hi-Hat pedal "chick" (anti-click 6ms attack on mobile)
+    // Crisp Jazz Hi-Hat pedal "chick"
     const hhFilter = new Tone.Filter({ frequency: 8200, type: 'highpass' }).connect(bus);
     backingHiHat = new Tone.NoiseSynth({
-        volume: mobile ? -28 : -25,
+        volume: mobile ? -30 : -25,
         noise: { type: 'white' },
-        envelope: { attack: mobile ? 0.006 : 0.002, decay: 0.024, sustain: 0, release: 0.014 }
+        envelope: { attack: mobile ? 0.008 : 0.002, decay: 0.022, sustain: 0, release: 0.014 }
     }).connect(hhFilter);
 
     // Silky Bronze Jazz Ride Cymbal
     const rideFilter = new Tone.Filter({ frequency: 7200, type: 'bandpass', Q: 2.8 }).connect(bus);
     backingRide = new Tone.NoiseSynth({
-        volume: mobile ? -28 : -25,
+        volume: mobile ? -30 : -25,
         noise: { type: 'pink' },
-        envelope: { attack: mobile ? 0.006 : 0.002, decay: 0.10, sustain: 0, release: 0.06 }
+        envelope: { attack: mobile ? 0.008 : 0.002, decay: 0.09, sustain: 0, release: 0.06 }
     }).connect(rideFilter);
 
     // Woody Bossa Rimshot Clave
@@ -532,6 +532,9 @@ function updateBackingButtonsUI() {
     document.querySelectorAll('[data-practice-rec-play]').forEach(btn => {
         btn.classList.toggle('hidden', !practiceRecUrl);
     });
+    if (typeof renderFreeModePlaybackBar === 'function') {
+        renderFreeModePlaybackBar();
+    }
 }
 
 function toggleBackingAlternateBars() {

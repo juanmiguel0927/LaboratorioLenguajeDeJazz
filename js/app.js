@@ -332,6 +332,129 @@ function updateFavoritesDropdownLabel() {
     }
 }
 
+let freeModeWithBacking = true;
+
+async function triggerUnifiedFreePlay() {
+    if (!isAudioReady && typeof initializeAudio === 'function') {
+        await initializeAudio();
+    }
+    if (typeof backingRunning !== 'undefined' && backingRunning && typeof toggleBackingTrack === 'function') {
+        await toggleBackingTrack();
+        renderFreeModePlaybackBar();
+        return;
+    }
+    if (freeModeWithBacking && typeof toggleBackingTrack === 'function' && !backingRunning) {
+        await toggleBackingTrack();
+    }
+    if (typeof backingRunning === 'undefined' || !backingRunning) {
+        if (document.getElementById('tab-scales')?.classList.contains('active')) {
+            document.getElementById('play-chord-scale-btn')?.click();
+        } else if (document.getElementById('tab-chord-tones')?.classList.contains('active')) {
+            document.getElementById('play-chord-tones-btn')?.click();
+        } else if (document.getElementById('tab-lab')?.classList.contains('active')) {
+            const btn = document.querySelector('#approach-card-container .target-button.active-target')
+                || document.querySelector('#approach-card-container .target-button');
+            if (btn) btn.click();
+        }
+    }
+    renderFreeModePlaybackBar();
+    if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
+    if (typeof scrollToActiveScoreOnMobile === 'function') scrollToActiveScoreOnMobile();
+}
+
+function renderFreeModePlaybackBar() {
+    const bar = document.getElementById('free-playback-bar');
+    if (!bar) return;
+    const isGuided = typeof guidedActive !== 'undefined' && guidedActive;
+    const activeTabId = document.querySelector('nav .tab.active')?.id || 'tab-scales';
+    const showOnTab = ['tab-scales', 'tab-chord-tones', 'tab-lab'].includes(activeTabId);
+
+    if (isGuided || !showOnTab) {
+        bar.classList.add('hidden');
+        return;
+    }
+
+    const isBackingOn = typeof backingRunning !== 'undefined' && backingRunning;
+    const bpm = (typeof Tone !== 'undefined' && Tone.Transport && isAudioReady)
+        ? Math.round(Tone.Transport.bpm.value || 120)
+        : (parseInt(document.getElementById('tempo-slider')?.value, 10) || 120);
+    const curStyle = typeof backingStyle !== 'undefined' ? backingStyle : 'swing';
+    const layers = typeof backingLayers !== 'undefined' ? backingLayers : { chords: true, bass: true, drums: true, melody: true };
+    const altOn = typeof backingAlternateBars !== 'undefined' && backingAlternateBars;
+
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="free-unified-play-btn" class="btn ${isBackingOn ? 'btn-stop' : 'btn-primary'} btn-compact">
+                    ${isBackingOn ? '⏹️ Detener' : '▶️ Play Práctica'}
+                </button>
+                <button type="button" id="free-backing-toggle-btn" class="pill-toggle-btn ${freeModeWithBacking ? 'active' : ''}">
+                    🥁 Base ${freeModeWithBacking ? 'ON' : 'OFF'}
+                </button>
+                <button type="button" id="free-melody-mute-btn" class="pill-toggle-btn ${layers.melody ? 'active' : ''}">
+                    ${layers.melody ? '🎷 Guía (ON)' : '🔇 Guía'}
+                </button>
+                <button type="button" id="free-alt-bars-btn" class="pill-toggle-btn ${altOn ? 'active' : ''}">
+                    ${altOn ? '🔁 1 sí / 1 no (ON)' : '🔁 1 sí / 1 no'}
+                </button>
+                <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border theme-border text-xs">
+                    <button type="button" id="free-bpm-minus" class="font-bold px-1 theme-heading">-5</button>
+                    <span class="font-mono font-bold theme-heading">${bpm} BPM</span>
+                    <button type="button" id="free-bpm-plus" class="font-bold px-1 theme-heading">+5</button>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <select id="free-backing-style-sel" class="p-1 text-xs theme-select" aria-label="Estilo de base">
+                    <option value="swing" ${curStyle === 'swing' ? 'selected' : ''}>Swing</option>
+                    <option value="bossa" ${curStyle === 'bossa' ? 'selected' : ''}>Bossa</option>
+                    <option value="waltz" ${curStyle === 'waltz' ? 'selected' : ''}>Vals 3/4</option>
+                </select>
+                <button type="button" class="pill-toggle-btn ${layers.chords ? 'active' : ''}" data-free-layer="chords">🎹 Acordes</button>
+                <button type="button" class="pill-toggle-btn ${layers.bass ? 'active' : ''}" data-free-layer="bass">🎸 Bajo</button>
+                <button type="button" class="pill-toggle-btn ${layers.drums ? 'active' : ''}" data-free-layer="drums">🥁 Bat.</button>
+            </div>
+        </div>
+    `;
+
+    bar.querySelector('#free-unified-play-btn')?.addEventListener('click', triggerUnifiedFreePlay);
+    bar.querySelector('#free-backing-toggle-btn')?.addEventListener('click', () => {
+        freeModeWithBacking = !freeModeWithBacking;
+        if (!freeModeWithBacking && typeof backingRunning !== 'undefined' && backingRunning && typeof toggleBackingTrack === 'function') {
+            toggleBackingTrack();
+        }
+        renderFreeModePlaybackBar();
+    });
+    bar.querySelector('#free-melody-mute-btn')?.addEventListener('click', () => {
+        if (typeof toggleBackingLayer === 'function') toggleBackingLayer('melody');
+        renderFreeModePlaybackBar();
+    });
+    bar.querySelector('#free-alt-bars-btn')?.addEventListener('click', () => {
+        if (typeof toggleBackingAlternateBars === 'function') toggleBackingAlternateBars();
+        renderFreeModePlaybackBar();
+    });
+    bar.querySelector('#free-bpm-minus')?.addEventListener('click', () => {
+        const nextBpm = Math.max(40, bpm - 5);
+        if (typeof syncRepBpmToTransport === 'function') syncRepBpmToTransport(nextBpm);
+        renderFreeModePlaybackBar();
+    });
+    bar.querySelector('#free-bpm-plus')?.addEventListener('click', () => {
+        const nextBpm = Math.min(240, bpm + 5);
+        if (typeof syncRepBpmToTransport === 'function') syncRepBpmToTransport(nextBpm);
+        renderFreeModePlaybackBar();
+    });
+    bar.querySelector('#free-backing-style-sel')?.addEventListener('change', e => {
+        if (typeof setBackingStyle === 'function') setBackingStyle(e.target.value);
+        renderFreeModePlaybackBar();
+    });
+    bar.querySelectorAll('[data-free-layer]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (typeof toggleBackingLayer === 'function') toggleBackingLayer(btn.dataset.freeLayer);
+            renderFreeModePlaybackBar();
+        });
+    });
+}
+
 function switchTab(tab) {
     const views = {
         'scales': 'chord-scales-view',
@@ -392,6 +515,7 @@ function switchTab(tab) {
     } else if (tab === 'repertoire' && typeof renderRepertoireView === 'function') {
         renderRepertoireView();
     }
+    renderFreeModePlaybackBar();
 }
 
 function updateRootNoteSelector(preserveCurrentValue = false) {

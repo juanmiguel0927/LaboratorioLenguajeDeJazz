@@ -557,6 +557,7 @@ function formatTimerClock(sec) {
 function startGuidedPractice(startLessonIdx = 0) {
     guidedActive = true;
     document.body.classList.add('guided-focus-mode');
+    document.getElementById('free-playback-bar')?.classList.add('hidden');
     closeWelcomeModeModal();
     applyGuidedLesson(startLessonIdx, 0);
 }
@@ -570,6 +571,7 @@ function exitGuidedPractice() {
     const activeTabId = document.querySelector('nav .tab.active')?.id;
     const map = { 'tab-scales': 'scales', 'tab-chord-tones': 'chord-tones', 'tab-lab': 'lab', 'tab-repertoire': 'repertoire', 'tab-ear-trainer': 'ear-trainer' };
     switchTab(map[activeTabId] || 'scales');
+    if (typeof renderFreeModePlaybackBar === 'function') renderFreeModePlaybackBar();
 }
 
 function stopAllGuidedPlayback() {
@@ -1331,6 +1333,8 @@ function setupGuidedModeControls() {
             triggerUnifiedGuidedPlay();
         } else if (document.getElementById('tab-bebop')?.classList.contains('active')) {
             document.getElementById('bebop-sticky-play-btn')?.click();
+        } else if (typeof triggerUnifiedFreePlay === 'function' && !document.getElementById('tab-repertoire')?.classList.contains('active')) {
+            triggerUnifiedFreePlay();
         } else if (typeof toggleBackingTrack === 'function') {
             toggleBackingTrack();
         }

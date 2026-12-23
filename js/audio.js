@@ -2,6 +2,7 @@
 
 let synth, chordSynth, bassSynth, bassSubSynth, pianoSampler, metroAccent, metroClick, metroVolumeNode, metronomeSequence, progressionLoop;
 let pianoSamplerLoaded = false;
+let masterOut = null;
 let masterBus = null;
 let dryBus = null;
 let isAudioReady = false;
@@ -9,19 +10,30 @@ let isPlaying = false;
 let isPlayingAll = false;
 let forceStopPlayAll = false;
 
+function getMasterOutput() {
+    if (masterOut) return masterOut;
+    const mobile = isMobileAudioDevice();
+    // Single shared linear gain stage: eliminates dual-limiter summing (+2 dB clipping)
+    // AND avoids Android Chrome's DynamicsCompressorNode distortion completely!
+    if (mobile) {
+        masterOut = new Tone.Gain(0.32).toDestination();
+        return masterOut;
+    }
+    const limiter = new Tone.Limiter(-2).toDestination();
+    masterOut = new Tone.Gain(0.68).connect(limiter);
+    return masterOut;
+}
+
 function getDryBus() {
     if (dryBus) return dryBus;
+    const out = getMasterOutput();
     const mobile = isMobileAudioDevice();
     if (mobile) {
-        // Mobile speakers clip violently on sub-90 Hz & 0 dB peaks: add -6 dB headroom + 95 Hz highpass!
-        const limiter = new Tone.Limiter(-4).toDestination();
-        const vol = new Tone.Volume(-6).connect(limiter);
-        const hp = new Tone.Filter({ frequency: 95, type: 'highpass', rolloff: -12 }).connect(vol);
+        const hp = new Tone.Filter({ frequency: 105, type: 'highpass', rolloff: -12 }).connect(out);
         dryBus = hp;
         return dryBus;
     }
-    const limiter = new Tone.Limiter(-2).toDestination();
-    const hp = new Tone.Filter({ frequency: 52, type: 'highpass', rolloff: -24 }).connect(limiter);
+    const hp = new Tone.Filter({ frequency: 52, type: 'highpass', rolloff: -24 }).connect(out);
     const eq = new Tone.EQ3({ low: 1.5, mid: -2.5, high: -5, lowFrequency: 120, highFrequency: 1600 }).connect(hp);
     dryBus = eq;
     return dryBus;
@@ -34,16 +46,14 @@ function isMobileAudioDevice() {
 
 function getMasterBus() {
     if (masterBus) return masterBus;
+    const out = getMasterOutput();
     const mobile = isMobileAudioDevice();
     if (mobile) {
-        // Clean, zero-clipping headroom chain for phone speakers (no EQ3/Reverb/Compressor!)
-        const limiter = new Tone.Limiter(-4).toDestination();
-        const vol = new Tone.Volume(-6).connect(limiter);
-        masterBus = vol;
+        // Pure linear path into shared masterOut — ZERO compressor/limiter distortion on phone speakers!
+        masterBus = out;
         return masterBus;
     }
-    const limiter = new Tone.Limiter(-2).toDestination();
-    const comp = new Tone.Compressor({ threshold: -16, ratio: 2.2, attack: 0.015, release: 0.2 }).connect(limiter);
+    const comp = new Tone.Compressor({ threshold: -16, ratio: 2.2, attack: 0.015, release: 0.2 }).connect(out);
     const eq = new Tone.EQ3({ low: -1.5, mid: 0, high: 1.5, lowFrequency: 180, highFrequency: 4500 }).connect(comp);
     const reverb = new Tone.Reverb({ decay: 1.3, preDelay: 0.015, wet: 0.12 }).connect(eq);
     masterBus = reverb;
@@ -183,18 +193,18 @@ function initAudio() {
         }).connect(chordFilter);
         chordSynth.maxPolyphony = mobile ? 8 : 16;
 
-        // Clean, Click-Free Acoustic Upright Bass routed to DRY bus (PolySynth avoids MonoSynth phase-reset pops!)
+        // Clean, Click-Free Acoustic Upright Bass routed to DRY bus (pure sine on mobile = zero speaker buzz!)
         const dry = getDryBus();
         const bassFilter = new Tone.Filter({ frequency: 380, type: 'lowpass', Q: 0.7 }).connect(dry);
         bassSynth = new Tone.PolySynth(Tone.Synth, {
-            volume: mobile ? -12 : -9.5,
-            oscillator: { type: 'triangle' },
-            envelope: { attack: 0.018, decay: 0.28, sustain: 0.25, release: 0.22 }
+            volume: mobile ? -14 : -9.5,
+            oscillator: { type: mobile ? 'sine' : 'triangle' },
+            envelope: { attack: 0.022, decay: 0.26, sustain: 0.22, release: 0.2 }
         }).connect(bassFilter);
         bassSynth.maxPolyphony = 4;
         bassSubSynth = null;
 
-        metroVolumeNode = new Tone.Volume(-4).toDestination();
+        metroVolumeNode = new Tone.Volume(mobile ? -10 : -4).connect(getMasterOutput());
         const metroOpts = {
             harmonicity: 4,
             modulationIndex: 1.2,
@@ -275,7 +285,7 @@ function changeSynth(soundType) {
         }
     };
     synth.set(opts[soundType] || opts.piano);
-    synth.volume.value = mobile ? -8 : -6;
+    synth.volume.value = mobile ? -10 : -6;
 }
 
 /**
