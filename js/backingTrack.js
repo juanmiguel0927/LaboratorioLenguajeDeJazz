@@ -683,6 +683,7 @@ async function toggleBackingTrack() {
         }
         backingRunning = false;
         if (typeof lastApproachEndAudioTime !== 'undefined') lastApproachEndAudioTime = 0;
+        if (typeof backingApproachHasEntered !== 'undefined') backingApproachHasEntered = false;
         if (typeof pendingTargetBeat !== 'undefined') pendingTargetBeat = null;
         if (typeof renderVisualBeatCounter === 'function') {
             renderVisualBeatCounter(0, typeof getActiveBeatsPerBar === 'function' ? getActiveBeatsPerBar() : 4, '');

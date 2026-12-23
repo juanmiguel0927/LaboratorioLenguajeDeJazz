@@ -177,13 +177,13 @@ function renderWithVexFlow(container, layout, opts) {
     const leftPad = 14;
     const rightPad = 16;
 
-    // Generous widths so notes, accidentals, note labels, and rests have clear breathing room
+    // Generous widths so notes, accidentals, note labels, repeat barlines & rests have clear breathing room
     const measureWidths = layout.measures.map(m => {
         const slots = m.lastSlot - m.firstSlot;
         if (m.isPickup) {
             return Math.max(195, slots * 64 + 105);
         }
-        return layout.hasPickup ? 480 : 570;
+        return layout.hasPickup ? 650 : 600;
     });
 
     const totalWidth = leftPad + measureWidths.reduce((a, b) => a + b, 0) + rightPad;
@@ -218,9 +218,12 @@ function renderWithVexFlow(container, layout, opts) {
             // Authentic SMuFL Treble Clef (centered on 2nd line G4) or Bass Clef (4th line F3)
             stave.addClef(clef);
             stave.addTimeSignature('4/4');
+            if (measure.isRepeatBar) {
+                stave.setBegBarType(Barline.type.REPEAT_BEGIN);
+            }
         }
         if (mIdx === layout.measures.length - 1) {
-            stave.setEndBarType(Barline.type.END);
+            stave.setEndBarType(measure.isRepeatBar ? Barline.type.REPEAT_END : Barline.type.END);
         }
 
         stave.setContext(context).draw();

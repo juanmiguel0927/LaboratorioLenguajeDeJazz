@@ -10,6 +10,7 @@ let isPlaying = false;
 let isPlayingAll = false;
 let forceStopPlayAll = false;
 let lastApproachEndAudioTime = 0;
+let backingApproachHasEntered = false;
 
 function getMasterOutput() {
     if (masterOut) return masterOut;
@@ -374,20 +375,79 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
             return sec;
         };
 
-        // Determine sample-accurate Web Audio base timestamp `baseAudioTime`!
-        let baseAudioTime = Tone.now() + 0.02;
+        // In Backing Track loop mode, play directly from the cyclic 1-bar repeat layout (||: ... :||)
+        // so EVERY note plays in its exact slot (0..7) and illuminates 100% reliably on every repetition!
         if (isBackingOn) {
             const barT0 = (typeof window !== 'undefined' && typeof window._activeBackingBarAudioTime === 'number' && window._activeBackingBarAudioTime >= Tone.now() - 0.15)
                 ? window._activeBackingBarAudioTime
                 : Tone.now() + 0.015;
             if (typeof window !== 'undefined') window._activeBackingBarAudioTime = null;
-            baseAudioTime = barT0 + slotOffsetSec(entrySlotInBar);
-            // If the previous phrase's target note (e.g. anacrusis resolving on Beat 1) is still ringing
-            // when the new beat would start, wait cleanly so the previous phrase finishes with ZERO overlap/desync!
-            if (lastApproachEndAudioTime > 0 && baseAudioTime < lastApproachEndAudioTime - 0.025) {
-                return;
-            }
-        } else if (syncToMetronome) {
+
+            const layout = buildRhythmicMeasures(approachNotes, targetNote, targetBeat, offBeat);
+            const barEvents = (layout.measures[0]?.events || []).filter(e => e.type === 'note' && !e.isTieContinuation);
+            const isFirstAnacrusisBar = layout.hasPickup && !backingApproachHasEntered;
+            backingApproachHasEntered = true;
+
+            const eventsToPlay = isFirstAnacrusisBar
+                ? barEvents.filter(e => e.startSlot >= layout.pickupStartSlot)
+                : barEvents;
+
+            eventsToPlay.forEach(ev => {
+                const slot = ev.startSlot;
+                const isTarget = Boolean(ev.isTarget);
+                const note = ev.note;
+                const isOffbeatSlot = slot % 2 !== 0;
+                const stepDurSec = isSwing
+                    ? (isOffbeatSlot ? quarterSec * (1 - swingRatio) : quarterSec * swingRatio)
+                    : baseEighthSec;
+                const noteTime = barT0 + slotOffsetSec(slot);
+                const drawDurMs = Math.max(130, Math.round((isTarget ? quarterSec * 0.85 : stepDurSec * 0.9) * 1000));
+
+                if (!muteAudio) {
+                    triggerLeadNote(note, isTarget ? '4n' : '8n', noteTime, isTarget ? 0.92 : 0.78);
+                }
+
+                Tone.Draw.schedule(() => {
+                    const liveCard = document.querySelector('#approach-card-container .card') || card;
+                    const livePiano = liveCard?.querySelector('.piano-container') || pianoContainer;
+                    const liveNotation = liveCard?.querySelector('.notation-svg-wrapper') || notationContainer;
+                    const liveDisplay = liveCard?.querySelector('.note-display') || noteDisplay;
+
+                    if (livePiano) {
+                        const key = livePiano.querySelector(`[data-note="${note}"]`) ||
+                                    livePiano.querySelector(`[data-note-flat="${note}"]`);
+                        if (key) {
+                            const cssClass = isTarget ? 'key-highlight-target' : 'key-highlight-approach';
+                            key.classList.add(cssClass);
+                            setTimeout(() => key.classList.remove(cssClass), drawDurMs);
+                        }
+                    }
+                    if (typeof highlightFretboardNote === 'function' && liveCard) {
+                        highlightFretboardNote(liveCard, note, drawDurMs, isTarget);
+                    }
+                    if (liveNotation) {
+                        const noteGroups = liveNotation.querySelectorAll(`[data-note-index="${ev.noteIndex}"]`);
+                        noteGroups.forEach(noteGroup => {
+                            const hlClass = isTarget ? 'playing-target' : 'playing-approach';
+                            noteGroup.classList.add(hlClass, 'playing-note-active');
+                            setTimeout(() => noteGroup.classList.remove(hlClass, 'playing-note-active'), drawDurMs);
+                        });
+                    }
+                    if (liveDisplay) {
+                        if (ev.noteIndex === 0) liveDisplay.innerHTML = '';
+                        const noteSpan = document.createElement('span');
+                        noteSpan.textContent = formatNoteName(note, naming, false);
+                        noteSpan.className = isTarget ? 'font-bold' : 'note-approach';
+                        liveDisplay.appendChild(noteSpan);
+                    }
+                }, noteTime);
+            });
+            return;
+        }
+
+        // Standalone / Metronome single-shot playback: play sequentially from approach 0 -> target!
+        let baseAudioTime = Tone.now() + 0.02;
+        if (syncToMetronome) {
             const syncDelayMs = getMetronomeSyncDelayMs(approachNotes.length, targetBeat, offBeat);
             if (syncDelayMs > 0) {
                 const isOffbeatEntry = entrySlotInBar % 2 === 1;

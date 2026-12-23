@@ -716,12 +716,15 @@ function buildRhythmicMeasures(approachNotes, targetNote, targetBeat, offBeat = 
 
         return {
             hasPickup: false,
+            isRepeatLoop: true,
             targetBeat: beat,
             offBeat,
             targetSlot,
+            pickupStartSlot: startSlot,
             measures: [
                 {
                     isPickup: false,
+                    isRepeatBar: true,
                     firstSlot: 0,
                     lastSlot: 8,
                     events
@@ -730,15 +733,77 @@ function buildRhythmicMeasures(approachNotes, targetNote, targetBeat, offBeat = 
         };
     }
 
-    // Approach notes start in pickup (anacrusis) measure
+    // Cyclic 1-bar repeat notation ||: ... :|| — places pickup approach notes cleanly at the END of the bar
+    // leading straight into the repeat barline (:||) back to Beat 1!
     const pickupCount = -startSlot;
     const pickupStartSlot = 8 - pickupCount;
-    const pickupMeasureStart = pickupStartSlot - (pickupStartSlot % 2);
+    const remainingApproachCount = n - pickupCount;
+    const targetEndSlot = !offBeat ? (targetSlot + 2) : (targetSlot < 7 ? targetSlot + 2 : 8);
 
-    const pickupEvents = [];
-    pickupEvents.push(...buildRestsForRange(pickupMeasureStart, pickupStartSlot));
+    const events = [];
+    // 1. Remaining approaches on beats 1..targetSlot (if any)
+    for (let i = 0; i < remainingApproachCount; i++) {
+        events.push({
+            type: 'note',
+            note: approachNotes[pickupCount + i],
+            duration: '8n',
+            startSlot: i,
+            slots: 1,
+            isTarget: false,
+            noteIndex: pickupCount + i
+        });
+    }
+    // 2. Target note at targetSlot
+    if (!offBeat) {
+        events.push({
+            type: 'note',
+            note: targetNote,
+            duration: '4n',
+            startSlot: targetSlot,
+            slots: 2,
+            isTarget: true,
+            noteIndex: n
+        });
+    } else if (targetSlot < 7) {
+        events.push({
+            type: 'note',
+            note: targetNote,
+            duration: '8n',
+            startSlot: targetSlot,
+            slots: 1,
+            isTarget: true,
+            tieStart: true,
+            noteIndex: n
+        });
+        events.push({
+            type: 'note',
+            note: targetNote,
+            duration: '8n',
+            startSlot: targetSlot + 1,
+            slots: 1,
+            isTarget: true,
+            isTieContinuation: true,
+            tieEnd: true,
+            noteIndex: n
+        });
+    } else {
+        events.push({
+            type: 'note',
+            note: targetNote,
+            duration: '8n',
+            startSlot: 7,
+            slots: 1,
+            isTarget: true,
+            noteIndex: n
+        });
+    }
+    // 3. Standard rests between targetEndSlot and pickupStartSlot
+    if (targetEndSlot < pickupStartSlot) {
+        events.push(...buildRestsForRange(targetEndSlot, pickupStartSlot));
+    }
+    // 4. Pickup approach notes at the END of the bar leading into the repeat barline (:||)
     for (let i = 0; i < pickupCount; i++) {
-        pickupEvents.push({
+        events.push({
             type: 'note',
             note: approachNotes[i],
             duration: '8n',
@@ -749,39 +814,20 @@ function buildRhythmicMeasures(approachNotes, targetNote, targetBeat, offBeat = 
         });
     }
 
-    const mainEvents = [];
-    const remainingApproachCount = n - pickupCount;
-    for (let i = 0; i < remainingApproachCount; i++) {
-        mainEvents.push({
-            type: 'note',
-            note: approachNotes[pickupCount + i],
-            duration: '8n',
-            startSlot: i,
-            slots: 1,
-            isTarget: false,
-            noteIndex: pickupCount + i
-        });
-    }
-
-    appendTargetAndTrailingRests(mainEvents);
-
     return {
         hasPickup: true,
+        isRepeatLoop: true,
         targetBeat: beat,
         offBeat,
         targetSlot,
+        pickupStartSlot,
         measures: [
             {
-                isPickup: true,
-                firstSlot: pickupMeasureStart,
-                lastSlot: 8,
-                events: pickupEvents
-            },
-            {
                 isPickup: false,
+                isRepeatBar: true,
                 firstSlot: 0,
                 lastSlot: 8,
-                events: mainEvents
+                events
             }
         ]
     };
