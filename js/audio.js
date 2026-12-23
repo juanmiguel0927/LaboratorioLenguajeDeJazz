@@ -11,6 +11,7 @@ let isPlayingAll = false;
 let forceStopPlayAll = false;
 let lastApproachEndAudioTime = 0;
 let backingApproachHasEntered = false;
+let lastBackingApproachSig = '';
 
 function getMasterOutput() {
     if (masterOut) return masterOut;
@@ -385,6 +386,11 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
 
             const layout = buildRhythmicMeasures(approachNotes, targetNote, targetBeat, offBeat);
             const barEvents = (layout.measures[0]?.events || []).filter(e => e.type === 'note' && !e.isTieContinuation);
+            const curSig = `${targetBeat}|${offBeat}|${approachNotes.join(',')}|${targetNote}`;
+            if (curSig !== lastBackingApproachSig) {
+                lastBackingApproachSig = curSig;
+                backingApproachHasEntered = false;
+            }
             const isFirstAnacrusisBar = layout.hasPickup && !backingApproachHasEntered;
             backingApproachHasEntered = true;
 
