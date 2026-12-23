@@ -81,69 +81,96 @@ function initSalamanderPiano(bus) {
     }
 }
 
+function ensureAudioUnlocked() {
+    try {
+        if (typeof Tone !== 'undefined' && Tone.context && Tone.context.state !== 'running') {
+            Tone.start().catch(() => {});
+            if (typeof Tone.context.resume === 'function') {
+                Tone.context.resume().catch(() => {});
+            }
+        }
+    } catch (_) { /* ignore */ }
+}
+
 /**
  * Plays a melodic note using the real Salamander Acoustic Grand Piano when loaded
- * (for 'piano' or 'rhodes' default), falling back cleanly to the warm synth if offline.
+ * (desktop), falling back cleanly to the warm low-CPU synth on mobile or offline.
  */
 function triggerLeadNote(note, duration, time, velocity = 0.85) {
+    ensureAudioUnlocked();
     const selectedSound = document.getElementById('synth-sound')?.value || 'piano';
-    // Subtle natural velocity humanization (±4%) for organic jazz phrasing
     const humanVel = Math.max(0.2, Math.min(1, velocity * (0.96 + Math.random() * 0.08)));
-    if (pianoSamplerLoaded && pianoSampler && selectedSound === 'piano') {
-        pianoSampler.triggerAttackRelease(note, duration, time, humanVel);
-    } else if (synth) {
-        synth.triggerAttackRelease(note, duration, time, humanVel);
-    }
+    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.002, time) : undefined;
+    try {
+        if (pianoSamplerLoaded && pianoSampler && selectedSound === 'piano' && !isMobileAudioDevice()) {
+            pianoSampler.triggerAttackRelease(note, duration, safeTime, humanVel);
+        } else if (synth) {
+            synth.triggerAttackRelease(note, duration, safeTime, humanVel);
+        }
+    } catch (_) { /* ignore past-time scheduling race */ }
 }
 
 function triggerCompChord(notes, duration, time, velocity = 0.30) {
+    ensureAudioUnlocked();
     const humanVel = Math.max(0.14, Math.min(0.65, velocity * (0.94 + Math.random() * 0.12)));
-    if (pianoSamplerLoaded && pianoSampler) {
-        pianoSampler.triggerAttackRelease(notes, duration, time, humanVel * 0.82);
-    } else if (chordSynth) {
-        chordSynth.triggerAttackRelease(notes, duration, time, humanVel);
-    }
+    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.002, time) : undefined;
+    try {
+        if (pianoSamplerLoaded && pianoSampler && !isMobileAudioDevice()) {
+            pianoSampler.triggerAttackRelease(notes, duration, safeTime, humanVel * 0.82);
+        } else if (chordSynth) {
+            chordSynth.triggerAttackRelease(notes, duration, safeTime, humanVel);
+        }
+    } catch (_) { /* ignore past-time scheduling race */ }
 }
 
 function initAudio() {
-    if (isAudioReady) return Promise.resolve();
+    if (isAudioReady) {
+        ensureAudioUnlocked();
+        return Promise.resolve();
+    }
     return Tone.start().then(() => {
         if (isAudioReady) return;
         isAudioReady = true;
 
-        // Low-latency real-time scheduling (critical for mobile Chrome / Android!)
+        const mobile = isMobileAudioDevice();
+
+        // Mobile Chrome/Safari require >= 100ms lookAhead to prevent audio buffer underruns, crackle & dropped notes!
         try {
             if (Tone.context) {
-                Tone.context.lookAhead = isMobileAudioDevice() ? 0.02 : 0.03;
-                Tone.context.updateInterval = 0.02;
+                Tone.context.lookAhead = mobile ? 0.12 : 0.05;
+                Tone.context.updateInterval = mobile ? 0.05 : 0.025;
             }
         } catch (_) { /* ignore */ }
 
         const bus = getMasterBus();
 
-        // Load real studio-sampled Salamander Acoustic Grand Piano
-        initSalamanderPiano(bus);
+        // Load studio-sampled Salamander Grand Piano on desktop (skip 18 remote MP3s on mobile for instant glitch-free audio!)
+        if (!mobile) {
+            initSalamanderPiano(bus);
+        }
 
-        // Clean Low-Latency Lead Synth chain (bypasses Chorus on mobile for zero-lag response!)
-        const leadDest = isMobileAudioDevice()
+        // Clean Lead Synth chain (warm & instant on mobile, Chorus on desktop)
+        const leadDest = mobile
             ? bus
             : new Tone.Chorus({ frequency: 2.2, delayTime: 2.8, depth: 0.25, wet: 0.22 }).connect(bus).start();
         const leadFilter = new Tone.Filter({ frequency: 2600, type: 'lowpass', Q: 0.8 }).connect(leadDest);
         const synthOpts = {
-            volume: -6,
-            oscillator: { type: 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
-            envelope: { attack: 0.008, decay: 0.65, sustain: 0.22, release: 1.05 }
+            volume: mobile ? -4 : -6,
+            oscillator: { type: mobile ? 'triangle' : 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
+            envelope: { attack: 0.008, decay: 0.55, sustain: 0.22, release: mobile ? 0.45 : 1.05 }
         };
         synth = new Tone.PolySynth(Tone.Synth, synthOpts).connect(leadFilter);
+        synth.maxPolyphony = mobile ? 10 : 24;
 
         // Clean Jazz Comping fallback (high-passed at 240 Hz so piano NEVER muddies the bass!)
         const chordHP = new Tone.Filter(240, 'highpass').connect(bus);
         const chordFilter = new Tone.Filter(1900, 'lowpass').connect(chordHP);
         chordSynth = new Tone.PolySynth(Tone.Synth, {
-            volume: -17,
+            volume: mobile ? -13 : -17,
             oscillator: { type: 'triangle' },
-            envelope: { attack: 0.012, decay: 0.38, sustain: 0.18, release: 0.6 }
+            envelope: { attack: 0.012, decay: 0.35, sustain: 0.16, release: mobile ? 0.35 : 0.6 }
         }).connect(chordFilter);
+        chordSynth.maxPolyphony = mobile ? 8 : 16;
 
         // Clean, Tight Acoustic Upright Bass routed to DRY bus (ZERO reverb mud!)
         const dry = getDryBus();

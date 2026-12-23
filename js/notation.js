@@ -1354,26 +1354,46 @@ function renderLeadSheetSVG(container, options) {
     }
 }
 
-let lastScrolledLeadSystem = -1;
+let lastScrolledLeadSystemEl = null;
 
 /**
- * Highlights the currently playing bar on the 4-bars-per-system Lead Sheet SVG in real time,
- * AND auto-scrolls the active 4-bar system into view so the notes & cursor are ALWAYS visible!
+ * Highlights the currently playing bar on the VISIBLE Lead Sheet SVG in real time,
+ * AND reliably auto-scrolls the active system (2 bars/system on mobile, 4 on desktop)
+ * into view — ignoring hidden tabs and accounting for sticky playback bars!
  */
 function highlightLeadSheetBar(barIndex) {
-    let activeEl = null;
+    let activeVisibleEl = null;
     document.querySelectorAll('.lead-bar-hitbox').forEach(el => {
         const isAct = parseInt(el.getAttribute('data-lead-bar'), 10) === barIndex;
         el.classList.toggle('active', isAct);
-        if (isAct) activeEl = el;
-    });
-    const sysIdx = Math.floor(barIndex / 4);
-    if (activeEl && sysIdx !== lastScrolledLeadSystem) {
-        lastScrolledLeadSystem = sysIdx;
-        const sysDiv = activeEl.closest('.lead-sheet-system');
-        if (sysDiv && typeof sysDiv.scrollIntoView === 'function') {
-            sysDiv.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        if (isAct) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                activeVisibleEl = el;
+            }
         }
+    });
+
+    if (!activeVisibleEl) return;
+    const sysDiv = activeVisibleEl.closest('.lead-sheet-system');
+    if (!sysDiv) return;
+
+    const rect = sysDiv.getBoundingClientRect();
+    const viewH = window.innerHeight || document.documentElement.clientHeight || 700;
+    const stickyBar = document.querySelector('.sticky-playback-bar');
+    const stickyBottom = (stickyBar && stickyBar.getBoundingClientRect().height > 0)
+        ? Math.min(viewH * 0.35, stickyBar.getBoundingClientRect().bottom + 10)
+        : 70;
+    const bottomSafe = window.innerWidth < 768 ? (viewH - 84) : (viewH - 36);
+    const isOutOfView = rect.top < stickyBottom || rect.bottom > bottomSafe;
+
+    if (sysDiv !== lastScrolledLeadSystemEl || isOutOfView) {
+        lastScrolledLeadSystemEl = sysDiv;
+        const targetScrollY = Math.max(
+            0,
+            window.scrollY + rect.top - stickyBottom - Math.max(0, ((bottomSafe - stickyBottom) - rect.height) * 0.35)
+        );
+        window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
     }
 }
 
