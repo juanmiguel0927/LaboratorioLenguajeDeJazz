@@ -54,6 +54,7 @@ function stopBebopPlaybackNow() {
         playBtn.classList.remove('btn-stop');
         playBtn.classList.add('btn-primary');
     }
+    if (typeof setMobileScoreFullscreen === 'function') setMobileScoreFullscreen(false);
     if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
     if (typeof renderVisualBeatCounter === 'function') renderVisualBeatCounter(0, 4, '');
 }

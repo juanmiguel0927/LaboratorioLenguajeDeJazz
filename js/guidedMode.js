@@ -586,6 +586,9 @@ function stopAllGuidedPlayback() {
     if (typeof repIsPlayingForm !== 'undefined' && repIsPlayingForm) {
         repStopFormFlag = true;
     }
+    if (typeof setMobileScoreFullscreen === 'function') {
+        setMobileScoreFullscreen(false);
+    }
 }
 
 /**

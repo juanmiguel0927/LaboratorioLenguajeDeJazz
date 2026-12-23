@@ -623,6 +623,7 @@ async function togglePracticeRecording() {
         practiceRecorder.stop();
         practiceIsRecording = false;
         updateBackingButtonsUI();
+        if (typeof setMobileScoreFullscreen === 'function') setMobileScoreFullscreen(false);
         if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
         return;
     }
@@ -698,6 +699,7 @@ async function toggleBackingTrack() {
             Tone.Transport.stop();
         }
         updateBackingButtonsUI();
+        if (typeof setMobileScoreFullscreen === 'function') setMobileScoreFullscreen(false);
         if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
         return;
     }
