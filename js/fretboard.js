@@ -308,14 +308,14 @@ function renderFretboardWidget(container, options = {}) {
                     ? 'fb-dot-target'
                     : (playedInfo.role === 'guide' ? 'fb-dot-guide' : (playedInfo.role === 'altered' ? 'fb-dot-altered' : 'fb-dot-scale'));
                 dotHtml = `
-                    <button type="button" class="fb-dot ${roleCls}" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-pc="${pc}" title="${playedInfo.noteName} · Dedo ${finger} · Cuerda ${str.num} Traste ${f}">
+                    <button type="button" class="fb-dot ${roleCls}" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-midi="${midi}" data-fb-pc="${pc}" title="${playedInfo.noteName} · Dedo ${finger} · Cuerda ${str.num} Traste ${f}">
                         <span class="fb-dot-note">${playedInfo.noteName}</span>
                         <span class="fb-dot-finger">${finger}</span>
                     </button>
                 `;
             } else if (scaleBgName) {
                 dotHtml = `
-                    <button type="button" class="fb-dot fb-dot-scale-bg" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-pc="${pc}" title="${scaleBgName} (escala) · Cuerda ${str.num} Traste ${f}">
+                    <button type="button" class="fb-dot fb-dot-scale-bg" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-midi="${midi}" data-fb-pc="${pc}" title="${scaleBgName} (escala) · Cuerda ${str.num} Traste ${f}">
                         <span class="fb-dot-note">${scaleBgName}</span>
                     </button>
                 `;
@@ -398,13 +398,15 @@ function renderFretboardWidget(container, options = {}) {
 }
 
 /**
- * Illuminates any matching fretboard dot inside `cardEl` while audio is playing!
+ * Illuminates ONLY the exact-pitch (same octave!) fretboard dot inside `cardEl` while audio is playing!
  */
 function highlightFretboardNote(cardEl, concertNote, durationMs = 260) {
     if (!cardEl || !concertNote) return;
-    const pc = ((getMidiFromNoteName(concertNote) % 12) + 12) % 12;
-    const dots = cardEl.querySelectorAll(`.fb-dot:not(.fb-dot-scale-bg)[data-fb-pc="${pc}"]`);
-    const targetDots = dots.length ? dots : cardEl.querySelectorAll(`.fb-dot[data-fb-pc="${pc}"]`);
+    const exactMidi = getMidiFromNoteName(concertNote);
+    const exactPlayed = cardEl.querySelectorAll(`.fb-dot:not(.fb-dot-scale-bg)[data-fb-midi="${exactMidi}"]`);
+    const targetDots = exactPlayed.length
+        ? exactPlayed
+        : cardEl.querySelectorAll(`.fb-dot[data-fb-midi="${exactMidi}"]`);
     targetDots.forEach(dot => {
         dot.classList.add('fb-dot-playing');
         setTimeout(() => dot.classList.remove('fb-dot-playing'), Math.max(120, durationMs));
