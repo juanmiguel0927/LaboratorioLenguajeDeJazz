@@ -55,8 +55,105 @@ function computeFingerForFret(fret, zoneObj) {
 }
 
 /**
+ * Assigns 100% organic, biomechanically natural left-hand guitar/requinto fingering (1–4)
+ * across all played positions:
+ *  - Anchors the left hand (`handBaseFret`) to the ACTUAL lowest played fret in the phrase (not blindly fret 1!).
+ *  - On any 5-fret stretch (e.g. 3 notes/string W-W like frets 2-4-6), places the stretch ONLY between
+ *    fingers 1 & 2 (1-2-4), NEVER between fingers 3 & 4 or 2 & 3!
+ *  - On any 2-note whole-step pair on a string, uses 1-3 or 2-4 (NEVER 3-4 separated by an empty fret!).
+ */
+function assignOrganicGuitarFingering(playedMap) {
+    const entries = Array.from(playedMap.values());
+    if (!entries.length) return;
+
+    const frets = entries.map(e => e.fret).filter(f => f > 0);
+    if (!frets.length) return;
+    const minPlayedFret = Math.min(...frets);
+    const maxPlayedFret = Math.max(...frets);
+    const span = maxPlayedFret - minPlayedFret;
+
+    // Group played entries by string number so each string's internal stretches are 100% ergonomic!
+    const byString = new Map();
+    entries.forEach(e => {
+        if (!byString.has(e.strNum)) byString.set(e.strNum, []);
+        byString.get(e.strNum).push(e);
+    });
+
+    byString.forEach(strEntries => {
+        strEntries.sort((a, b) => a.fret - b.fret);
+
+        // Case 1: 3 notes on the same string
+        if (strEntries.length === 3) {
+            const d1 = strEntries[1].fret - strEntries[0].fret;
+            const d2 = strEntries[2].fret - strEntries[1].fret;
+            if (d1 === 2 && d2 === 2) {
+                // Whole-Whole (e.g. 2-4-6): stretch ONLY between 1 and 2 -> 1, 2, 4!
+                strEntries[0].finger = '1';
+                strEntries[1].finger = '2';
+                strEntries[2].finger = '4';
+                return;
+            }
+            if (d1 === 1 && d2 === 2) {
+                // Half-Whole (e.g. 2-3-5): 1, 2, 4!
+                strEntries[0].finger = '1';
+                strEntries[1].finger = '2';
+                strEntries[2].finger = '4';
+                return;
+            }
+            if (d1 === 2 && d2 === 1) {
+                // Whole-Half (e.g. 2-4-5): 1, 3, 4!
+                strEntries[0].finger = '1';
+                strEntries[1].finger = '3';
+                strEntries[2].finger = '4';
+                return;
+            }
+            if (d1 === 1 && d2 === 1) {
+                // Chromatic (e.g. 2-3-4): anchor to hand position (1-2-3 or 2-3-4)
+                const base = Math.max(1, Math.min(2, strEntries[0].fret - minPlayedFret + 1));
+                strEntries[0].finger = String(base);
+                strEntries[1].finger = String(base + 1);
+                strEntries[2].finger = String(base + 2);
+                return;
+            }
+        }
+
+        // Case 2: Standard 1-finger-per-fret anchored to the ACTUAL lowest played fret (`minPlayedFret`)
+        strEntries.forEach(e => {
+            if (e.fret === 0) {
+                e.finger = '0';
+                return;
+            }
+            const rel = e.fret - minPlayedFret + 1;
+            if (span <= 3) {
+                e.finger = String(Math.max(1, Math.min(4, rel)));
+            } else {
+                // 5-fret overall span: stretch sits between 1 & 2 (never 3 & 4!)
+                if (rel <= 1) e.finger = '1';
+                else if (rel <= 3) e.finger = '2';
+                else if (rel === 4) e.finger = '3';
+                else e.finger = '4';
+            }
+        });
+
+        // Final biomechanical safety guard on any adjacent pair on the same string:
+        // NEVER allow finger 3 and finger 4 (or 2 and 3) separated by an empty fret (>= 2 frets apart)!
+        for (let i = 0; i < strEntries.length - 1; i++) {
+            const a = strEntries[i];
+            const b = strEntries[i + 1];
+            const fretGap = b.fret - a.fret;
+            if (fretGap >= 2 && a.finger === '3' && b.finger === '4') {
+                a.finger = '2';
+            } else if (fretGap >= 2 && a.finger === '2' && b.finger === '3') {
+                if (b.fret - minPlayedFret >= 3) b.finger = '4';
+                else a.finger = '1';
+            }
+        }
+    });
+}
+
+/**
  * Picks the SINGLE most ergonomic CLOSED (fretted, no open strings!) position inside `zone`
- * for each played note in `concertNotes`, so jazz fingerings (1–4) are 100% movable!
+ * for each played note in `concertNotes`, then computes organic fingering (1–4)!
  */
 function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode) {
     const playedMap = new Map(); // key: `${stringNum}-${fret}` -> info
@@ -109,6 +206,9 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
                 ? getHarmonicRoleForLabel(lbl)
                 : (targetPcs.has(pc) ? 'target' : 'chord');
             playedMap.set(key, {
+                strNum: best.str.num,
+                fret: best.f,
+                finger: '1',
                 noteName: formatNoteName(n, namingMode, false),
                 label: lbl,
                 isTarget: targetPcs.has(pc) || idx === concertNotes.length - 1,
@@ -117,6 +217,7 @@ function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, 
         }
     });
 
+    assignOrganicGuitarFingering(playedMap);
     return playedMap;
 }
 
@@ -202,6 +303,7 @@ function renderFretboardWidget(container, options = {}) {
 
             let dotHtml = '';
             if (playedInfo) {
+                const finger = playedInfo.finger || computeFingerForFret(f, zone);
                 const roleCls = playedInfo.isTarget
                     ? 'fb-dot-target'
                     : (playedInfo.role === 'guide' ? 'fb-dot-guide' : (playedInfo.role === 'altered' ? 'fb-dot-altered' : 'fb-dot-scale'));
