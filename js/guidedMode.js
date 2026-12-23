@@ -591,8 +591,11 @@ function stopAllGuidedPlayback() {
  * Practices each unlocked (degree × beat) combination 4 full times (1/4 -> 2/4 -> 3/4 -> 4/4)
  * before automatically advancing to the next beat, then next degree, then next chord of the tune!
  */
-function advanceGuidedApproachBarStep(triggerAudio = true) {
+function advanceGuidedApproachBarStep(triggerAudio = true, barAudioTime = null) {
     if (!guidedActive || guidedMicroStep !== 2) return null;
+    if (typeof window !== 'undefined' && typeof barAudioTime === 'number') {
+        window._activeBackingBarAudioTime = barAudioTime;
+    }
     const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
     const tune = REPERTOIRE_TUNES.find(t => t.id === lesson.tuneId) || REPERTOIRE_TUNES[0];
     const tuneChords = getUniqueChordsFromTune(tune);

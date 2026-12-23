@@ -312,107 +312,107 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
         const targetSlot = (targetBeat - 1) * 2 + (offBeat ? 1 : 0);
         const startSlot = targetSlot - approachNotes.length;
 
-        // Exact alignment with running Backing Track OR Metronome so target lands DEAD-ON targetBeat!
-        if (isBackingOn) {
-            // Backing track triggers us on Beat 1 (slot 0); wait exact slots until startSlot inside this bar!
-            const waitSlots = startSlot > 0 ? startSlot : 0;
-            if (waitSlots > 0) {
-                let waitSec = 0;
-                for (let s = 0; s < waitSlots; s++) {
-                    waitSec += isSwing
-                        ? (s % 2 === 0 ? quarterSec * swingRatio : quarterSec * (1 - swingRatio))
-                        : baseEighthSec;
-                }
-                await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.round(waitSec * 1000))));
-                if (forceStopPlayAll) return;
+        const slotOffsetSec = (slotCount) => {
+            let sec = 0;
+            for (let s = 0; s < slotCount; s++) {
+                sec += isSwing
+                    ? (s % 2 === 0 ? quarterSec * swingRatio : quarterSec * (1 - swingRatio))
+                    : baseEighthSec;
             }
+            return sec;
+        };
+
+        // Determine sample-accurate Web Audio base timestamp `baseAudioTime`!
+        let baseAudioTime = Tone.now() + 0.02;
+        if (isBackingOn) {
+            const barT0 = (typeof window !== 'undefined' && typeof window._activeBackingBarAudioTime === 'number' && window._activeBackingBarAudioTime >= Tone.now() - 0.15)
+                ? window._activeBackingBarAudioTime
+                : Tone.now() + 0.015;
+            if (typeof window !== 'undefined') window._activeBackingBarAudioTime = null;
+            const waitSlots = startSlot > 0 ? startSlot : 0;
+            baseAudioTime = barT0 + slotOffsetSec(waitSlots);
         } else if (syncToMetronome) {
             const syncDelayMs = getMetronomeSyncDelayMs(approachNotes.length, targetBeat, offBeat);
             if (syncDelayMs > 0) {
-                if (noteDisplay) {
-                    noteDisplay.innerHTML = `<span class="text-xs theme-muted">Sincronizando con compás...</span>`;
-                }
-                await new Promise(resolve => setTimeout(resolve, syncDelayMs));
-                if (forceStopPlayAll) return;
-                if (noteDisplay) noteDisplay.innerHTML = '';
+                baseAudioTime = Tone.now() + syncDelayMs / 1000;
             }
         }
 
-        const playChordComp = () => {
+        const playChordCompAt = (when) => {
             if (!chordRoot || isBackingOn) return;
             const chordType = card.dataset.chordType || 'maj7';
             const chordFormula = CHORD_FORMULAS[chordType];
+            if (!chordFormula) return;
             const chordTones = chordFormula.intervals.map(i =>
                 getNoteWithOctave(getMidiFromNoteName(chordRoot + '3') + i, [])
             );
             const deepBass = getDeepBassNote(chordRoot);
-            bassSynth.triggerAttackRelease(deepBass, '2n');
-            if (bassSubSynth) bassSubSynth.triggerAttackRelease(deepBass, '2n');
-            triggerCompChord(chordTones, '2n', Tone.now(), 0.30);
+            if (bassSynth) bassSynth.triggerAttackRelease(deepBass, '2n', when);
+            triggerCompChord(chordTones, '2n', when, 0.30);
         };
 
-        // If metronome & backing track are off, play chord immediately for harmonic context
         const isMetroRunning = metronomeSequence && metronomeSequence.state === 'started';
         if (!isMetroRunning && !isBackingOn) {
-            playChordComp();
+            playChordCompAt(baseAudioTime);
         }
 
+        // Schedule EVERY note on the exact Web Audio clock (ZERO setTimeout drift!)
+        let cursorSec = 0;
+        let lastNoteEndSec = 0;
+
         for (let i = 0; i < allNotes.length; i++) {
-            if (forceStopPlayAll) {
-                if (synth) synth.releaseAll();
-                return;
-            }
             const note = allNotes[i];
             const isTarget = i === allNotes.length - 1;
             const slotIdx = ((startSlot + i) % 8 + 8) % 8;
             const isOffbeatSlot = slotIdx % 2 !== 0;
-
-            // Exact swing timing aligned with backingSwingRatio!
             const stepDurSec = isSwing
                 ? (isOffbeatSlot ? quarterSec * (1 - swingRatio) : quarterSec * swingRatio)
                 : baseEighthSec;
 
-            // Trigger chord right on beat 1 or on target note when synced to metronome
+            const noteTime = baseAudioTime + cursorSec;
             if (isMetroRunning && !isBackingOn && isTarget) {
-                playChordComp();
+                playChordCompAt(noteTime);
             }
-
             if (!muteAudio) {
-                triggerLeadNote(note, isTarget ? '4n' : '8n', Tone.now(), isTarget ? 0.92 : 0.78);
+                triggerLeadNote(note, isTarget ? '4n' : '8n', noteTime, isTarget ? 0.92 : 0.78);
             }
 
-            // Highlight piano key
-            let key;
-            if (pianoContainer) {
-                key = pianoContainer.querySelector(`[data-note="${note}"]`) ||
-                      pianoContainer.querySelector(`[data-note-flat="${note}"]`);
-            }
-            if (key) {
-                const cssClass = isTarget ? 'key-highlight-target' : 'key-highlight-approach';
-                key.classList.add(cssClass);
-                setTimeout(() => key.classList.remove(cssClass), stepDurSec * 900);
-            }
+            const drawDurMs = Math.max(120, Math.round(stepDurSec * 900));
+            Tone.Draw.schedule(() => {
+                if (pianoContainer) {
+                    const key = pianoContainer.querySelector(`[data-note="${note}"]`) ||
+                                pianoContainer.querySelector(`[data-note-flat="${note}"]`);
+                    if (key) {
+                        const cssClass = isTarget ? 'key-highlight-target' : 'key-highlight-approach';
+                        key.classList.add(cssClass);
+                        setTimeout(() => key.classList.remove(cssClass), drawDurMs);
+                    }
+                }
+                if (typeof highlightFretboardNote === 'function') {
+                    highlightFretboardNote(card, note, drawDurMs, isTarget);
+                }
+                if (notationContainer) {
+                    const noteGroups = notationContainer.querySelectorAll(`[data-note-index="${i}"]`);
+                    noteGroups.forEach(noteGroup => {
+                        const hlClass = isTarget ? 'playing-target' : 'playing-approach';
+                        noteGroup.classList.add(hlClass, 'playing-note-active');
+                        setTimeout(() => noteGroup.classList.remove(hlClass, 'playing-note-active'), drawDurMs);
+                    });
+                }
+                if (noteDisplay) {
+                    const noteSpan = document.createElement('span');
+                    noteSpan.textContent = formatNoteName(note, naming, false);
+                    noteSpan.className = isTarget ? 'font-bold' : 'note-approach';
+                    noteDisplay.appendChild(noteSpan);
+                }
+            }, noteTime);
 
-            // Highlight musical notation note (supports multiple SVG elements for tied target)
-            if (notationContainer) {
-                const noteGroups = notationContainer.querySelectorAll(`[data-note-index="${i}"]`);
-                noteGroups.forEach(noteGroup => {
-                    const hlClass = isTarget ? 'playing-target' : 'playing-approach';
-                    noteGroup.classList.add(hlClass);
-                    setTimeout(() => noteGroup.classList.remove(hlClass), stepDurSec * 950);
-                });
-            }
-
-            // Append formatted note name (American or Latin)
-            if (noteDisplay) {
-                const noteSpan = document.createElement('span');
-                noteSpan.textContent = formatNoteName(note, naming, false);
-                noteSpan.className = isTarget ? 'font-bold' : 'note-approach';
-                noteDisplay.appendChild(noteSpan);
-            }
-
-            await new Promise(resolve => setTimeout(resolve, stepDurSec * 1000));
+            cursorSec += stepDurSec;
+            lastNoteEndSec = cursorSec + (isTarget ? quarterSec * 0.45 : 0);
         }
+
+        const totalWaitMs = Math.max(80, Math.round(((baseAudioTime - Tone.now()) + lastNoteEndSec) * 1000));
+        await new Promise(resolve => setTimeout(resolve, totalWaitMs));
     } finally {
         isPlaying = false;
     }

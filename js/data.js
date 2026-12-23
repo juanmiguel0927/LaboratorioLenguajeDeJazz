@@ -39,6 +39,14 @@ const INSTRUMENT_TRANSPOSITIONS = {
         minMidi: 58, // Bb3 escrito (registro real de saxo)
         maxMidi: 89  // F6 escrito (sin sobreagudos)
     },
+    'Requinto': {
+        name: 'Requinto (Afinación A–D–G–C–E–A · Transpositor +5 st)',
+        short: 'Requinto',
+        semitones: -5, // Suena una 4.ª justa arriba (+5 st), por tanto se escribe una 4.ª justa abajo (-5 st)
+        clef: 'treble',
+        minMidi: 45, // A2 real (E3 escrito)
+        maxMidi: 88
+    },
     'bass': {
         name: 'Clave de Fa (Bajo / Trombón / Cello)',
         short: 'Clave de Fa',
@@ -308,22 +316,34 @@ const APPROACH_DEFINITIONS = {
 const TOUR_STEPS = [
     {
         selector: '#guided-mode-header-btn',
-        content: '<h3>1. Práctica Guiada (24 Lecciones)</h3><p>Plan curricular automático dividido en 4 niveles. En cada sesión practicas escala, combinación, aproximación, oído coherente y aplicación directa en un estándar de jazz con un solo botón Play unificado.</p>'
-    },
-    {
-        selector: '#header-analytics-btn',
-        content: '<h3>2. Progreso, Gamificación y DOFA</h3><p>Consulta tu rango, XP, rachas, medallas, gráficos de Donut y Barras por área y tu Matriz DOFA automática (Fortalezas, Oportunidades, Debilidades y Amenazas).</p>'
+        content: '<h3>1. Práctica Guiada Automática (24 Lecciones)</h3><p>Programa progresivo en 4 niveles × 6 lecciones. Cada sesión te guía por <strong>6 pasos (A · Escala → B · Combinaciones → C · Aproximaciones con 4 repeticiones por grado/tiempo → D · Bebop → E · Oído Integral → F · Tema Completo)</strong> con opción de <strong>Reiniciar Lección, Nivel o Todo</strong>.</p>'
     },
     {
         selector: 'nav[aria-label="Navegación principal"]',
-        content: '<h3>3. Seis Áreas del Lenguaje</h3><p>Navega entre <strong>Escalas</strong> (28 modos), <strong>Tonos y Combinaciones</strong> (42 pares con enlace cercano), <strong>Aproximaciones</strong>, <strong>Bebop</strong> (metodología paso a paso), <strong>Repertorio</strong> (Lead Sheet 4 compases/sistema con 1 sí / 1 no) y <strong>Entrenamiento Auditivo</strong>.</p>'
+        content: '<h3>2. Seis Áreas del Lenguaje de Jazz</h3><p><strong>Escalas</strong> (28 modos, Comparador A/B, colores de Tono Guía y Tensiones Alteradas, Audio ON/Mute con alumbrado permanente), <strong>Tonos y Combinaciones</strong> (42 pares con enlace automático a la nota más cercana y ritmos A–H), <strong>Aproximaciones</strong> (1–5 notas en tiempos 1–4, &amp; y 3/4), <strong>Bebop</strong> (8 lecciones paso a paso), <strong>Repertorio</strong> (100 estándares) y <strong>Oído</strong>.</p>'
+    },
+    {
+        selector: '#chord-scales-view',
+        content: '<h3>3. Partitura, Piano y Mástil de Guitarra / Requinto</h3><p>Visualiza cada escala, combinación o aproximación en el pentagrama VexFlow (con nombre de nota, intervalo debajo y tiempos) y cambia entre <strong>🎹 Piano</strong>, <strong>🎸 Guitarra (5 Zonas con digitación 0–4)</strong>, <strong>🎸 Requinto (transpositor +5 st)</strong> o <strong>Ambos</strong>. Toca cualquier tecla o traste para escucharlo.</p>'
     },
     {
         selector: '#control-panel-tour',
-        content: '<h3>4. Armonía, Instrumento y Base Rítmica</h3><p>Configura acorde o progresión, 28 escalas, transposición para <strong>Saxo Bb/Eb</strong> (con rango real) y Clave de Fa, cifrado americano o Do-Re-Mi, sonido de <strong>Piano de Cola Salamander</strong> y base de Acordes + Contrabajo + Batería.</p>'
+        content: '<h3>4. Armonía, Instrumento Transpositor y Audio</h3><p>Selecciona acorde o progresión, las 28 escalas (4 sistemas), instrumento (<strong>Concert C, Saxo Bb/Eb, Requinto +5 st, Clave de Fa</strong>), cifrado americano o Do-Re-Mi, <strong>Piano de Cola Salamander / Rhodes / Vibráfono / Saxo</strong>, y sección rítmica limpia (Acordes + Contrabajo seco + Batería).</p>'
+    },
+    {
+        selector: '#header-analytics-btn',
+        content: '<h3>5. Progreso, Gamificación y Matriz DOFA</h3><p>Revisa tu rango, XP, rachas, insignias, gráficos de Donut y Barras por área, tu <strong>Matriz DOFA</strong> automática (Fortalezas, Oportunidades, Debilidades y Amenazas) y controles de reinicio.</p>'
     },
     {
         selector: '#print-pdf-btn',
-        content: '<h3>5. Descarga Directa en PDF</h3><p>Exporta tu partitura o Lead Sheet actual directamente como archivo PDF en formato horizontal de alta calidad con un solo clic.</p>'
+        content: '<h3>6. Exportación PDF y MIDI (.mid)</h3><p>Descarga cualquier partitura en <strong>PDF vectorial</strong> desde aquí, o exporta el Lead Sheet completo (Melodía + Acordes + Walking Bass) en formato <strong>MIDI (.mid)</strong> desde Repertorio y Bebop.</p>'
+    },
+    {
+        selector: '#desktop-fullscreen-btn',
+        content: '<h3>7. Pantalla Completa (PC y Celular)</h3><p>En equipos de mesa, pulsa <strong>⛶ Pantalla Completa</strong> para maximizar la partitura y los controles. En celular, al dar <strong>Play</strong> entra automáticamente en modo pantalla completa con barra inferior compacta.</p>'
+    },
+    {
+        selector: '#glossary-btn',
+        content: '<h3>8. Glosario Interactivo</h3><p>Consulta en cualquier momento la definición detallada de cada herramienta, sigla de aproximación (SA, SB, CA, CB, DCA, DCB, WA, WB con audio), afinación del Requinto, Swing Feel, Compás Fantasma y cadencias ii–V–I.</p>'
     }
 ];

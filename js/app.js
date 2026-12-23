@@ -888,6 +888,13 @@ function updateCardTargets(card, combination) {
                     : `Compás completo → resuelve en Tiempo ${beatTxt}`;
             }
         }
+        if (typeof mountInstrumentVisualizer === 'function') {
+            mountInstrumentVisualizer(card, {
+                concertNotes: [...activeEntry.sequence, activeEntry.note],
+                degreeLabels: [...activeEntry.sequence.map(() => 'Ap'), activeEntry.degreeLabel || 'T'],
+                targetNotes: [activeEntry.note]
+            });
+        }
     };
 
     card._refreshNotation = refreshNotation;
@@ -1269,6 +1276,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const savedSaxReg = localStorage.getItem('jazzLabSaxRegister');
     if (savedSaxReg && SAX_REGISTERS[savedSaxReg]) currentSaxRegister = savedSaxReg;
+
+    document.getElementById('desktop-fullscreen-btn')?.addEventListener('click', () => {
+        const isFs = Boolean(document.fullscreenElement || document.body.classList.contains('desktop-score-fullscreen'));
+        if (!isFs) {
+            document.body.classList.add('desktop-score-fullscreen');
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+        } else {
+            document.body.classList.remove('desktop-score-fullscreen');
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+        const btn = document.getElementById('desktop-fullscreen-btn');
+        if (btn) btn.textContent = !isFs ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+    });
+    document.addEventListener('fullscreenchange', () => {
+        const active = Boolean(document.fullscreenElement);
+        if (!active) document.body.classList.remove('desktop-score-fullscreen');
+        const btn = document.getElementById('desktop-fullscreen-btn');
+        if (btn) btn.textContent = active ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+    });
 
     if (typeof loadStudyProgress === 'function') loadStudyProgress();
     if (typeof setupAnalyticsControls === 'function') setupAnalyticsControls();

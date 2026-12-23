@@ -72,18 +72,18 @@ function getGlossaryContent() {
             <li><strong>4 Normas, <em>Pivoting</em>, Importante Menor, Disminuido en la 3.ª, Sustitución Tritonal, Frases 5–4–3–2 y Turnarounds:</strong> Herramientas progresivas paso a paso en la pestaña <strong>Bebop</strong> e integradas al final en el repertorio.</li>
         </ul>
 
-        <h2>5. Repertorio, Lead Sheet y Modo 1 SÍ / 1 NO</h2>
+        <h2>5. Repertorio, Lead Sheet, Swing Feel, Compás Fantasma y MIDI</h2>
         <ul>
-            <li><strong>Lead Sheet (4 Compases por Sistema):</strong> Partitura real sincronizada con la armonía del estándar, incluyendo nombre de cada nota, tiempos <code>1 2 3 4</code>, etiquetas de recurso y <strong>cursor playhead dorado</strong> en tiempo real.</li>
-            <li><strong>Barras de Repetición (<code>||: :||</code>) y Casillas (<code>1. / 2.</code>):</strong> La reproducción respeta las repeticiones y salta de la casilla <code>1.</code> a la casilla <code>2.</code> en la segunda vuelta.</li>
-            <li><strong>Cambio cada 4 Compases y Modo Integral:</strong> Las aproximaciones se mantienen coherentes por frases de 4 compases y el modo <strong>Integral</strong> rota Escalas, Combinaciones y Aproximaciones a lo largo de la forma.</li>
+            <li><strong>Lead Sheet Sincronizado:</strong> Partitura real (4 compases/sistema en PC, 2 compases/sistema grandes en celular) con nombre de nota, intervalo debajo sin solapar, tiempos <code>1 2 3 4</code>, todos los tonos del acorde en color ámbar, barras de repetición (<code>||: :||</code>), casillas (<code>1. / 2.</code>) y cursor playhead en tiempo real.</li>
+            <li><strong>Modo 1 SÍ / 1 NO (y Viceversa) + Compás Fantasma:</strong> La 1.ª vuelta suena completa; la 2.ª alterna compases pares SÍ / impares NO; la 3.ª invierte (viceversa). Con <strong>👻 Fantasma</strong> también se silencia el piano en tu turno dejando solo Bajo y Batería.</li>
+            <li><strong>Swing Feel Ajustable (50% · 60% · 66%) y Bucle A–B:</strong> Regula el swing de corcheas, crea bucles de frase con incremento automático <code>+5 BPM</code>, regenera frases individuales de 4 compases (<code>🎲 F1, F2...</code>), entrena cadencias <strong>ii–V–I en los 12 tonos</strong> y exporta en <strong>PDF</strong> o <strong>MIDI (.mid)</strong> multipista.</li>
         </ul>
 
-        <h2>5. Plan Guiado, Audio HD y Matriz DOFA</h2>
+        <h2>6. Piano, Mástil de Guitarra / Requinto por Zonas y Pantalla Completa</h2>
         <ul>
-            <li><strong>Plan Curricular (24 Lecciones):</strong> Recorre automáticamente los 4 niveles sin distracciones, integrando oído y estándar en cada lección.</li>
-            <li><strong>Audio de Estudio:</strong> Piano de Cola acústico (Salamander Grand), contrabajo profundo con sub-graves y batería jazz (Swing, Bossa Nova, Balada, Vals 3/4, Funk).</li>
-            <li><strong>Matriz DOFA y Gamificación:</strong> Evalúa tus <em>Fortalezas, Oportunidades, Debilidades y Amenazas</em> en tiempo real según tus aciertos auditivos y lecciones completadas.</li>
+            <li><strong>Visualizador Interactivo:</strong> Alterna entre <strong>🎹 Piano</strong>, <strong>🎸 Guitarra (E–A–D–G–B–E)</strong>, <strong>🎸 Requinto (A–D–G–C–E–A, transpositor +5 semitonos / 4.ª justa arriba)</strong> o <strong>Ambos</strong>. Organizado en <strong>5 Zonas del mástil</strong> con nombre de nota y digitación de mano izquierda (<code>0</code> al aire, <code>1–4</code> dedos).</li>
+            <li><strong>Colores Armónicos y Comparador A/B:</strong> Tonos Guía (<code>3/7</code>) en <strong>verde esmeralda</strong>, Tensiones Alteradas (<code>♭9, ♯9, ♭5, ♯11, ♭13</code>) en <strong>rosa</strong>, y botón <strong>🔄 Comparar A/B</strong> para contrastar dos escalas sobre el mismo acorde.</li>
+            <li><strong>Pantalla Completa y Oído Integral:</strong> Botón <strong>⛶ Pantalla Completa</strong> en escritorio y activación automática en celular al pulsar Play; <strong>Entrenamiento Auditivo</strong> integral de Escalas, Combinaciones, Aproximaciones y Bebop; y <strong>Progreso, Gamificación, DOFA y Reinicio</strong> (Lección, Nivel o Todo).</li>
         </ul>
     `;
 }

@@ -1106,25 +1106,20 @@ body.guided-focus-mode .secondary-play-btn {
     -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    padding-bottom: 0.25rem;
+    gap: 0.1rem;
+    padding-bottom: 0.2rem;
 }
 
 .lead-sheet-system {
     width: 100%;
-    min-width: 720px;
-}
-
-@media (min-width: 1024px) {
-    .lead-sheet-system {
-        min-width: 100%;
-    }
+    min-width: 100%;
 }
 
 .lead-sheet-svg {
-    width: 100%;
-    max-width: 100%;
-    height: auto;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
     display: block;
 }
 
@@ -1353,4 +1348,141 @@ html[data-theme="dark"] .note-role-altered {
     body.mobile-score-fullscreen .lead-sheet-system {
         min-width: 100% !important;
     }
+}
+
+/* --- Desktop Fullscreen Score Mode --- */
+body.desktop-score-fullscreen header p,
+body.desktop-score-fullscreen #audio-status,
+body.desktop-score-fullscreen #control-panel-tour,
+body.desktop-score-fullscreen footer {
+    display: none !important;
+}
+body.desktop-score-fullscreen .app-shell {
+    max-width: 100vw !important;
+    padding: 0.5rem 1rem !important;
+}
+
+/* --- Interactive Guitar & Requinto Fretboard (by Zones with Fingering 0-4) --- */
+.fretboard-panel {
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    padding: 0.65rem;
+    background: var(--bg-subtle);
+}
+.fb-scroll-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.fb-board {
+    min-width: 300px;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    border: 1px solid rgba(120, 80, 40, 0.45);
+    background: linear-gradient(180deg, #3B2414 0%, #2B190D 100%);
+    color: #F8FAFC;
+}
+.fb-header-row,
+.fb-row {
+    display: flex;
+    align-items: stretch;
+}
+.fb-header-row {
+    background: rgba(0, 0, 0, 0.35);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.fb-string-label {
+    width: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #FDE68A;
+    background: rgba(0, 0, 0, 0.3);
+    border-right: 2px solid #D4D4D8;
+}
+.fb-frets-grid {
+    flex: 1;
+    display: grid;
+}
+.fb-fret-num {
+    text-align: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.22rem 0;
+    color: #CBD5E1;
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+.fb-cell {
+    position: relative;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 2px solid #9CA3AF;
+}
+.fb-cell::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    background: linear-gradient(90deg, #D4D4D8, #F4F4F5, #A1A1AA);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.fb-cell.fb-nut {
+    background: rgba(255, 255, 255, 0.08);
+    border-right: 4px solid #F8FAFC;
+}
+.fb-empty-hit {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+}
+.fb-dot {
+    position: relative;
+    z-index: 3;
+    min-width: 30px;
+    height: 28px;
+    padding: 0 4px;
+    border-radius: 9999px;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.fb-dot-note {
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+}
+.fb-dot-finger {
+    font-size: 0.58rem;
+    font-weight: 800;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: 9999px;
+    padding: 0 3px;
+    line-height: 1.2;
+}
+.fb-dot-target { background: #D97706; color: #FFFFFF; }
+.fb-dot-guide { background: #059669; color: #FFFFFF; }
+.fb-dot-altered { background: #E11D48; color: #FFFFFF; }
+.fb-dot-scale { background: #0284C7; color: #FFFFFF; }
+.fb-dot-playing {
+    background: #FF2E93 !important;
+    color: #FFFFFF !important;
+    transform: scale(1.18);
+    box-shadow: 0 0 12px rgba(255, 46, 147, 0.95);
 }

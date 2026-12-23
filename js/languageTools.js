@@ -184,7 +184,7 @@ async function playCustomPattern(concertNotes, durations, containerCard, chordRo
                 }
             }
 
-            // ALWAYS illuminate piano key (even when audio is muted!)
+            // ALWAYS illuminate piano key & fretboard dot (even when audio is muted!)
             if (pianoContainer) {
                 const key = pianoContainer.querySelector(`[data-note="${note}"]`) ||
                             pianoContainer.querySelector(`[data-note-flat="${note}"]`);
@@ -193,6 +193,9 @@ async function playCustomPattern(concertNotes, durations, containerCard, chordRo
                     key.classList.add(cls);
                     setTimeout(() => key.classList.remove(cls), Math.max(120, stepSec * 900));
                 }
+            }
+            if (typeof highlightFretboardNote === 'function') {
+                highlightFretboardNote(containerCard, note, Math.max(120, stepSec * 900));
             }
 
             // ALWAYS illuminate VexFlow notehead on the staff (even when audio is muted!)
@@ -342,6 +345,13 @@ function renderChordScalesView() {
     const pianoEl = card.querySelector('.piano-container');
     createPiano(pianoEl);
     paintPianoHarmonicRoles(pianoEl, exData.notes, exData.degreeLabels);
+    if (typeof mountInstrumentVisualizer === 'function') {
+        mountInstrumentVisualizer(card, {
+            concertNotes: exData.notes,
+            degreeLabels: exData.degreeLabels,
+            targetNotes: [exData.notes[0], exData.notes[exData.notes.length - 1]].filter(Boolean)
+        });
+    }
     wireScaleCompareBar(rootEl, harmony, renderChordScalesView);
 
     renderChordScaleSVG(card.querySelector('#chord-scale-notation'), {
@@ -516,11 +526,16 @@ function renderChordTonesView() {
     const card = rootEl.querySelector('#chord-tones-card');
     const pianoEl = card.querySelector('.piano-container');
     createPiano(pianoEl);
-    paintPianoHarmonicRoles(
-        pianoEl,
-        chordToneViewMode === 'arpeggio' ? concertArpeggio : concertLine,
-        chordToneViewMode === 'arpeggio' ? arpeggioIntervals : lineIntervals
-    );
+    const activeNotesCT = chordToneViewMode === 'arpeggio' ? concertArpeggio : concertLine;
+    const activeLabelsCT = chordToneViewMode === 'arpeggio' ? arpeggioIntervals : lineIntervals;
+    paintPianoHarmonicRoles(pianoEl, activeNotesCT, activeLabelsCT);
+    if (typeof mountInstrumentVisualizer === 'function') {
+        mountInstrumentVisualizer(card, {
+            concertNotes: activeNotesCT,
+            degreeLabels: activeLabelsCT,
+            targetNotes: [activeNotesCT[activeNotesCT.length - 1]].filter(Boolean)
+        });
+    }
     wireScaleCompareBar(rootEl, harmony, renderChordTonesView);
 
     renderChordToneRhythmSVG(card.querySelector('#chord-tones-notation'), {

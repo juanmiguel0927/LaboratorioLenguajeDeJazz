@@ -855,6 +855,16 @@ function renderRepertoireView() {
     const previewCard = rootEl.querySelector('#rep-bar-preview-card');
     createPiano(previewCard.querySelector('.piano-container'));
     const playPayload = renderSelectedBarNotation(previewCard.querySelector('#rep-bar-notation'), activeBar, activeAssign);
+    if (typeof mountInstrumentVisualizer === 'function' && playPayload) {
+        const prevNotes = playPayload.mode === 'approach'
+            ? [...(playPayload.approachNotes || []), playPayload.targetNote].filter(Boolean)
+            : (playPayload.concertNotes || []).map(x => typeof x === 'string' ? x : x?.note).filter(Boolean);
+        mountInstrumentVisualizer(previewCard, {
+            concertNotes: prevNotes,
+            degreeLabels: [],
+            targetNotes: prevNotes.length ? [prevNotes[prevNotes.length - 1]] : []
+        });
+    }
 
     const leadSheetEl = rootEl.querySelector('#rep-lead-sheet-container');
     if (leadSheetEl && typeof renderLeadSheetSVG === 'function') {

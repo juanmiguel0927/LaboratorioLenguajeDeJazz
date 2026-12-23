@@ -274,21 +274,39 @@ function triggerBackingStep(time) {
                 }, halfTime);
             }
         } else if (melodyAllowedThisBar) {
-            const matchingEv = lsBar.events.find(e => e.type === 'note' && (e.startSlot === step || (e.startSlot === undefined && lsBar.events.indexOf(e) === step)));
-            if (matchingEv && matchingEv.concertNote) {
-                triggerLeadNote(matchingEv.concertNote, matchingEv.duration || '8n', t, matchingEv.isTarget ? 0.9 : 0.78);
-                Tone.Draw.schedule(() => {
-                    if (typeof flashLeadSheetNote === 'function') {
-                        flashLeadSheetNote(visualBarIdx, step, Math.round(eighthSec * 950));
+            // Check for real triplets starting on this beat (e.g. startSlot === step with tupletGroup)
+            const tripletStart = lsBar.events.find(e => e.type === 'note' && e.tupletGroup && Math.abs((e.startSlot ?? -99) - step) < 0.05);
+            if (tripletStart) {
+                const grp = lsBar.events.filter(e => e.tupletGroup === tripletStart.tupletGroup);
+                const tripSec = (eighthSec * 2) / 3;
+                const tripMs = Math.round(tripSec * 1000);
+                grp.forEach((tev, k) => {
+                    const tt = time + k * tripSec;
+                    if (tev.concertNote) {
+                        triggerLeadNote(tev.concertNote, '8t', tt, tev.isTarget ? 0.9 : 0.8);
+                        Tone.Draw.schedule(() => {
+                            if (typeof updateLeadSheetPlayhead === 'function') updateLeadSheetPlayhead(visualBarIdx, tev.startSlot ?? (step + k * 0.67), stepsPerBar);
+                            if (typeof flashLeadSheetNote === 'function') flashLeadSheetNote(visualBarIdx, tev.startSlot ?? (step + k * 0.67), tripMs);
+                        }, tt);
                     }
-                }, t);
+                });
+            } else {
+                const matchingEv = lsBar.events.find(e => e.type === 'note' && !e.tupletGroup && (e.startSlot === step || (e.startSlot === undefined && lsBar.events.indexOf(e) === step)));
+                if (matchingEv && matchingEv.concertNote) {
+                    triggerLeadNote(matchingEv.concertNote, matchingEv.duration || '8n', t, matchingEv.isTarget ? 0.9 : 0.78);
+                    Tone.Draw.schedule(() => {
+                        if (typeof flashLeadSheetNote === 'function') {
+                            flashLeadSheetNote(visualBarIdx, step, Math.round(eighthSec * 950));
+                        }
+                    }, t);
+                }
             }
         }
     } else if (source !== 'repertoire' && step === 0) {
         // In Guided Mode Step C (Aproximaciones): automatically practice 4 reps of each (degree × beat) before advancing!
         Tone.Draw.schedule(() => {
             if (source === 'guided-approach' && typeof advanceGuidedApproachBarStep === 'function') {
-                advanceGuidedApproachBarStep(melodyAllowedThisBar);
+                advanceGuidedApproachBarStep(melodyAllowedThisBar, time);
                 return;
             }
             if (source === 'guided-chords' && typeof setSharedSingleChordHarmony === 'function') {

@@ -930,13 +930,14 @@ function renderLeadSheetSVG(container, options) {
     const { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Beam, Barline, VoltaType, Tuplet } = Vex.Flow;
     container.innerHTML = '';
 
-    const barsPerSystem = 4;
+    const isMobileViewport = !isPreviewModel && typeof window !== 'undefined' && window.innerWidth < 768;
+    const barsPerSystem = isMobileViewport ? 2 : 4;
     const systemCount = Math.ceil(leadSheetBars.length / barsPerSystem);
-    const totalWidth = 1040;
-    const systemHeight = 212;
-    const staveY = 56;
-    const leftPad = 12;
-    const rightPad = 14;
+    const totalWidth = isMobileViewport ? 560 : 1040;
+    const systemHeight = 206;
+    const staveY = 54;
+    const leftPad = 10;
+    const rightPad = 12;
     const usableWidth = totalWidth - leftPad - rightPad;
     const beatsPerBar = timeSig === '3/4' ? 3 : 4;
     const durToSlots = { '16n': 0.5, '8n': 1, '4n': 2, '4n.': 3, '2n': 4, '2n.': 6, '1n': 8 };

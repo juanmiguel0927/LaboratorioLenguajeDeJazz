@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jazz-lab-v12';
+const CACHE_NAME = 'jazz-lab-v13';
 const LOCAL_ASSETS = [
     './',
     './index.html',
@@ -11,6 +11,7 @@ const LOCAL_ASSETS = [
     './js/audio.js',
     './js/backingTrack.js',
     './js/midiExport.js',
+    './js/fretboard.js',
     './js/languageTools.js',
     './js/repertoireData.js',
     './js/bebop.js',
