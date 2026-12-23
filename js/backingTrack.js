@@ -43,48 +43,50 @@ function initBackingSynths() {
     const bus = typeof getMasterBus === 'function' ? getMasterBus() : Tone.Destination;
     const dry = typeof getDryBus === 'function' ? getDryBus() : Tone.Destination;
 
+    const mobile = typeof isMobileAudioDevice === 'function' && isMobileAudioDevice();
+
     // Clean airy Jazz Piano comping (high-passed at 240 Hz so it never clashes with the bass!)
     const pianoHP = new Tone.Filter(240, 'highpass').connect(bus);
     const pianoFilter = new Tone.Filter(2100, 'lowpass').connect(pianoHP);
     backingPiano = new Tone.PolySynth(Tone.Synth, {
-        volume: -17,
+        volume: mobile ? -16 : -17,
         oscillator: { type: 'triangle' },
-        envelope: { attack: 0.012, decay: 0.36, sustain: 0.18, release: 0.5 }
+        envelope: { attack: 0.016, decay: 0.34, sustain: 0.16, release: mobile ? 0.32 : 0.5 }
     }).connect(pianoFilter);
+    backingPiano.maxPolyphony = mobile ? 8 : 16;
 
-    // Clean, Punchy Acoustic Upright Walking Bass on DRY bus (ZERO reverb mud, crystal clear pitch!)
-    const bassFilter = new Tone.Filter({ frequency: 360, type: 'lowpass', Q: 0.9 }).connect(dry);
-    backingBass = new Tone.MonoSynth({
-        volume: -10,
+    // Click-free Acoustic Upright Walking Bass on DRY bus (PolySynth eliminates MonoSynth beat-retrigger pops!)
+    const bassFilter = new Tone.Filter({ frequency: 380, type: 'lowpass', Q: 0.7 }).connect(dry);
+    backingBass = new Tone.PolySynth(Tone.Synth, {
+        volume: mobile ? -13 : -10,
         oscillator: { type: 'triangle' },
-        filter: { Q: 1.0, type: 'lowpass', rolloff: -24 },
-        envelope: { attack: 0.01, decay: 0.28, sustain: 0.26, release: 0.25 },
-        filterEnvelope: { attack: 0.006, decay: 0.12, sustain: 0.14, release: 0.16, baseFrequency: 140, octaves: 1.4 }
+        envelope: { attack: 0.018, decay: 0.26, sustain: 0.24, release: 0.2 }
     }).connect(bassFilter);
+    backingBass.maxPolyphony = 4;
     backingBassSub = null;
 
-    // Subtle Feathered 18" Jazz Kick Drum on DRY bus
+    // Gentle Jazz Kick Drum (softer attack & higher floor on mobile so phone speakers NEVER clip!)
     backingKick = new Tone.MembraneSynth({
-        volume: -16,
+        volume: mobile ? -24 : -18,
         pitchDecay: 0.035,
-        octaves: 2.8,
-        envelope: { attack: 0.003, decay: 0.16, sustain: 0, release: 0.1 }
+        octaves: mobile ? 1.8 : 2.8,
+        envelope: { attack: mobile ? 0.01 : 0.004, decay: 0.14, sustain: 0, release: 0.08 }
     }).connect(dry);
 
-    // Crisp Jazz Hi-Hat pedal "chick" (beats 2 & 4)
-    const hhFilter = new Tone.Filter({ frequency: 9200, type: 'highpass' }).connect(bus);
+    // Crisp Jazz Hi-Hat pedal "chick" (anti-click 6ms attack on mobile)
+    const hhFilter = new Tone.Filter({ frequency: 8200, type: 'highpass' }).connect(bus);
     backingHiHat = new Tone.NoiseSynth({
-        volume: -25,
+        volume: mobile ? -28 : -25,
         noise: { type: 'white' },
-        envelope: { attack: 0.0015, decay: 0.025, sustain: 0, release: 0.012 }
+        envelope: { attack: mobile ? 0.006 : 0.002, decay: 0.024, sustain: 0, release: 0.014 }
     }).connect(hhFilter);
 
     // Silky Bronze Jazz Ride Cymbal
-    const rideFilter = new Tone.Filter({ frequency: 7800, type: 'bandpass', Q: 3.0 }).connect(bus);
+    const rideFilter = new Tone.Filter({ frequency: 7200, type: 'bandpass', Q: 2.8 }).connect(bus);
     backingRide = new Tone.NoiseSynth({
-        volume: -25,
+        volume: mobile ? -28 : -25,
         noise: { type: 'pink' },
-        envelope: { attack: 0.0015, decay: 0.11, sustain: 0, release: 0.07 }
+        envelope: { attack: mobile ? 0.006 : 0.002, decay: 0.10, sustain: 0, release: 0.06 }
     }).connect(rideFilter);
 
     // Woody Bossa Rimshot Clave
@@ -188,8 +190,11 @@ function getWalkingBassNote(bar, nextBar, beatIdx) {
 }
 
 function playDeepBackingBass(note, dur, t) {
-    if (backingBass) backingBass.triggerAttackRelease(note, dur, t);
-    if (backingBassSub) backingBassSub.triggerAttackRelease(note, dur, t);
+    try {
+        const safeT = typeof t === 'number' ? Math.max(Tone.now() + 0.002, t) : undefined;
+        if (backingBass) backingBass.triggerAttackRelease(note, dur, safeT);
+        if (backingBassSub) backingBassSub.triggerAttackRelease(note, dur, safeT);
+    } catch (_) { /* ignore scheduling race */ }
 }
 
 function getJazzVoicingNotes(bar) {
@@ -680,12 +685,20 @@ async function toggleBackingTrack() {
     } else {
         backingBarIndex = 0;
     }
+    // Ensure AudioContext is fully awake before Beat 1 (prevents first-note cutoff/pop on mobile speakers!)
+    try {
+        await Tone.start();
+        if (Tone.context && Tone.context.state !== 'running' && typeof Tone.context.resume === 'function') {
+            await Tone.context.resume();
+        }
+    } catch (_) { /* ignore */ }
+
     backingSubStep = 0;
     backingLoopPassCount = 0;
     backingProgressionPass = 0;
     backingLoop = new Tone.Loop(time => triggerBackingStep(time), '8n');
-    Tone.Transport.start();
     backingLoop.start(0);
+    Tone.Transport.start('+0.08');
     backingRunning = true;
     updateBackingButtonsUI();
     if (typeof syncMobilePlayDock === 'function') syncMobilePlayDock();
