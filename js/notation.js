@@ -329,6 +329,12 @@ function renderWithVexFlow(container, layout, opts) {
                     if (noteEl) {
                         noteEl.dataset.noteIndex = String(ev.noteIndex);
                         noteEl.classList.add('notation-note-group');
+                        if (ev.note && typeof getMidiFromNoteName === 'function') {
+                            const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
+                                ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
+                            const cPc = (((getMidiFromNoteName(ev.note) - instShift) % 12) + 12) % 12;
+                            noteEl.setAttribute('data-note-pc', String(cPc));
+                        }
                     }
 
                     // Show note name label (American or Latin) cleanly separated beneath stems/beams
@@ -661,6 +667,12 @@ function renderChordScaleSVG(container, options) {
             if (el) {
                 el.dataset.noteIndex = String(idx);
                 el.classList.add('notation-note-group');
+                if (noteName && typeof getMidiFromNoteName === 'function') {
+                    const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
+                        ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
+                    const cPc = (((getMidiFromNoteName(noteName) - instShift) % 12) + 12) % 12;
+                    el.setAttribute('data-note-pc', String(cPc));
+                }
             }
 
             appendSvgEl(svgEl, 'text', {
@@ -841,6 +853,12 @@ function renderChordToneRhythmSVG(container, options) {
                 if (el) {
                     el.dataset.noteIndex = String(ev.noteIndex);
                     el.classList.add('notation-note-group');
+                    if (ev.note && typeof getMidiFromNoteName === 'function') {
+                        const instShift = (typeof INSTRUMENT_TRANSPOSITIONS !== 'undefined' && typeof currentInstrument !== 'undefined' && INSTRUMENT_TRANSPOSITIONS[currentInstrument])
+                            ? INSTRUMENT_TRANSPOSITIONS[currentInstrument].semitones : 0;
+                        const cPc = (((getMidiFromNoteName(ev.note) - instShift) % 12) + 12) % 12;
+                        el.setAttribute('data-note-pc', String(cPc));
+                    }
                 }
                 appendSvgEl(svgEl, 'text', {
                     x,
@@ -1195,6 +1213,11 @@ function renderLeadSheetSVG(container, options) {
                             noteEl.classList.add('notation-note-group');
                             noteEl.setAttribute('data-lead-note-bar', String(item.barIndex));
                             noteEl.setAttribute('data-lead-note-slot', String(Number(evSlot.toFixed(2))));
+                            const srcNote = ev.concertNote || ev.note;
+                            if (srcNote && typeof getMidiFromNoteName === 'function') {
+                                const cPc = ((getMidiFromNoteName(srcNote) % 12) + 12) % 12;
+                                noteEl.setAttribute('data-note-pc', String(cPc));
+                            }
                         }
                         const spacedOk = (nx - lastLabelX >= 14);
                         if (spacedOk) {
@@ -1411,5 +1434,23 @@ function flashLeadSheetNote(barIndex, slotFloat, durationMs = 240) {
             el.classList.add('playing-note-active');
             setTimeout(() => el.classList.remove('playing-note-active'), Math.max(110, durationMs));
         }
+    });
+}
+
+/**
+ * Illuminates every matching notehead on the staff when the user clicks/taps
+ * a Piano key, Guitar fret, or Requinto fret!
+ */
+function highlightStaffNotesByPitch(scopeEl, concertNote, durationMs = 360) {
+    if (!concertNote || typeof getMidiFromNoteName !== 'function') return;
+    const pc = ((getMidiFromNoteName(concertNote) % 12) + 12) % 12;
+    const root = scopeEl || document;
+    let matches = root.querySelectorAll(`.notation-note-group[data-note-pc="${pc}"]`);
+    if (!matches.length && scopeEl) {
+        matches = document.querySelectorAll(`.notation-note-group[data-note-pc="${pc}"]`);
+    }
+    matches.forEach(el => {
+        el.classList.add('playing-note-active');
+        setTimeout(() => el.classList.remove('playing-note-active'), Math.max(140, durationMs));
     });
 }

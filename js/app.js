@@ -889,8 +889,12 @@ function updateCardTargets(card, combination) {
             }
         }
         if (typeof mountInstrumentVisualizer === 'function') {
+            const fullScaleNotes = SCALE_FORMULAS[scaleKey]
+                ? buildScale(rootNoteName, SCALE_FORMULAS[scaleKey].intervals, 4)
+                : [];
             mountInstrumentVisualizer(card, {
                 concertNotes: [...activeEntry.sequence, activeEntry.note],
+                scaleNotes: fullScaleNotes,
                 degreeLabels: [...activeEntry.sequence.map(() => 'Ap'), activeEntry.degreeLabel || 'T'],
                 targetNotes: [activeEntry.note]
             });
@@ -955,7 +959,7 @@ function createPiano(container) {
             whiteKeyIndex++;
         }
 
-        // Clickable / touchable piano key sound
+        // Clickable / touchable piano key sound + live staff & fretboard illumination!
         key.title = formatNoteName(noteSharp, noteNamingMode, true);
         key.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
@@ -963,6 +967,12 @@ function createPiano(container) {
                 playPianoKeyNote(noteSharp, key);
             }
             const cardEl = container.closest('section, .card');
+            if (typeof highlightStaffNotesByPitch === 'function') {
+                highlightStaffNotesByPitch(cardEl, noteSharp, 360);
+            }
+            if (typeof highlightFretboardNote === 'function') {
+                highlightFretboardNote(cardEl, noteSharp, 360);
+            }
             const display = cardEl?.querySelector('.note-display');
             if (display && !isPlaying) {
                 display.innerHTML = `<span class="font-bold">${formatNoteName(noteSharp, noteNamingMode, true)}</span>`;

@@ -1,10 +1,8 @@
-// --- INTERACTIVE GUITAR & REQUINTO FRETBOARD MODULE (BY ZONES, WITH FINGERING 0-4 & NOTE NAMES) ---
-// Supports:
-//  - Guitarra estándar (E2–A2–D3–G3–B3–E4, MIDI [40, 45, 50, 55, 59, 64])
-//  - Requinto transpositor (+5 semitonos / 4.ª justa arriba: A2–D3–G3–C4–E4–A4, MIDI [45, 50, 55, 60, 64, 69])
-//  - 5 Zones (Posiciones del mástil) + Full Fretboard (0–15)
-//  - Automatic ergonomic left-hand fingering (0 = al aire, 1 = índice, 2 = medio, 3 = anular, 4 = meñique)
-//  - Live note illumination + click-to-play audio!
+// --- PRO LUTHIER GUITAR & REQUINTO FRETBOARD MODULE (BY ZONES, WITH FINGERING 0-4) ---
+// - Realistic Rosewood/Ebony fretboard with progressive string gauge, ivory bone nut & pearl inlays!
+// - Shows ONLY the exact played positions at 100% brightness (with note name + finger 0-4),
+//   while other scale tones in the zone appear softly translucent (opacity 0.30) for harmonic reference!
+// - Tapping any fret plays the exact concert pitch AND illuminates the note on the VexFlow staff!
 
 let activeVisualInstrument = 'piano'; // 'piano' | 'guitar' | 'requinto' | 'both'
 let activeFretboardZone = 'zone1';    // 'zone1' | 'zone2' | 'zone3' | 'zone4' | 'zone5' | 'all'
@@ -14,14 +12,13 @@ const FRETBOARD_TUNINGS = {
         name: 'Guitarra (E–A–D–G–B–E)',
         short: 'Guitarra',
         transposeSemis: 0,
-        // High string (1st) at top -> Low string (6th) at bottom for standard guitar diagram reading!
         strings: [
-            { num: 1, name: 'E', openMidi: 64 },
-            { num: 2, name: 'B', openMidi: 59 },
-            { num: 3, name: 'G', openMidi: 55 },
-            { num: 4, name: 'D', openMidi: 50 },
-            { num: 5, name: 'A', openMidi: 45 },
-            { num: 6, name: 'E', openMidi: 40 }
+            { num: 1, name: 'E', openMidi: 64, gauge: 1.2 },
+            { num: 2, name: 'B', openMidi: 59, gauge: 1.6 },
+            { num: 3, name: 'G', openMidi: 55, gauge: 2.0 },
+            { num: 4, name: 'D', openMidi: 50, gauge: 2.5 },
+            { num: 5, name: 'A', openMidi: 45, gauge: 3.0 },
+            { num: 6, name: 'E', openMidi: 40, gauge: 3.6 }
         ]
     },
     requinto: {
@@ -29,12 +26,12 @@ const FRETBOARD_TUNINGS = {
         short: 'Requinto',
         transposeSemis: 5,
         strings: [
-            { num: 1, name: 'A', openMidi: 69 },
-            { num: 2, name: 'E', openMidi: 64 },
-            { num: 3, name: 'C', openMidi: 60 },
-            { num: 4, name: 'G', openMidi: 55 },
-            { num: 5, name: 'D', openMidi: 50 },
-            { num: 6, name: 'A', openMidi: 45 }
+            { num: 1, name: 'A', openMidi: 69, gauge: 1.2 },
+            { num: 2, name: 'E', openMidi: 64, gauge: 1.6 },
+            { num: 3, name: 'C', openMidi: 60, gauge: 2.0 },
+            { num: 4, name: 'G', openMidi: 55, gauge: 2.5 },
+            { num: 5, name: 'D', openMidi: 50, gauge: 3.0 },
+            { num: 6, name: 'A', openMidi: 45, gauge: 3.5 }
         ]
     }
 };
@@ -58,14 +55,78 @@ function computeFingerForFret(fret, zoneObj) {
 }
 
 /**
- * Renders an interactive Guitar or Requinto fretboard inside `container`,
- * marking all active pitch classes from `concertNotes` with Note Name + Fingering (0-4) + Harmonic Role Color!
+ * Picks the SINGLE most ergonomic fret position (stringIdx, fret) inside `zone`
+ * for each played note in `concertNotes`, so ONLY the exact played positions shine at 100%!
+ */
+function pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode) {
+    const playedMap = new Map(); // key: `${stringNum}-${fret}` -> info
+    const targetPcs = new Set(targetNotes.map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
+
+    // Find optimal octave shift so the phrase sits cleanly inside the zone's pitch range
+    const zoneMinMidi = tuning.strings[tuning.strings.length - 1].openMidi + zone.minFret;
+    const zoneMaxMidi = tuning.strings[0].openMidi + zone.maxFret;
+    const rawMidis = concertNotes.filter(n => typeof n === 'string').map(getMidiFromNoteName);
+    let octShift = 0;
+    if (rawMidis.length) {
+        const avg = rawMidis.reduce((a, b) => a + b, 0) / rawMidis.length;
+        const zoneMid = (zoneMinMidi + zoneMaxMidi) / 2;
+        if (avg - 12 >= zoneMinMidi && Math.abs((avg - 12) - zoneMid) < Math.abs(avg - zoneMid)) octShift = -12;
+        else if (avg + 12 <= zoneMaxMidi && Math.abs((avg + 12) - zoneMid) < Math.abs(avg - zoneMid)) octShift = 12;
+    }
+
+    let lastStrIdx = 3;
+    concertNotes.forEach((n, idx) => {
+        if (!n || typeof n !== 'string') return;
+        const targetMidi = getMidiFromNoteName(n) + octShift;
+        const pc = ((targetMidi % 12) + 12) % 12;
+
+        let best = null;
+        let bestScore = 9999;
+
+        tuning.strings.forEach((str, sIdx) => {
+            for (let f = zone.minFret; f <= zone.maxFret; f++) {
+                const m = str.openMidi + f;
+                if (((m % 12) + 12) % 12 !== pc) continue;
+                const octPenalty = Math.abs(m - targetMidi) * 3;
+                const strDist = Math.abs(sIdx - lastStrIdx) * 2;
+                const centerFret = (zone.minFret + zone.maxFret) / 2;
+                const fretDist = Math.abs(f - centerFret);
+                const score = octPenalty + strDist + fretDist;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = { str, sIdx, f, m };
+                }
+            }
+        });
+
+        if (best) {
+            lastStrIdx = best.sIdx;
+            const key = `${best.str.num}-${best.f}`;
+            const lbl = degreeLabels[idx] || '';
+            const role = (typeof getHarmonicRoleForLabel === 'function')
+                ? getHarmonicRoleForLabel(lbl)
+                : (targetPcs.has(pc) ? 'target' : 'chord');
+            playedMap.set(key, {
+                noteName: formatNoteName(n, namingMode, false),
+                label: lbl,
+                isTarget: targetPcs.has(pc) || idx === concertNotes.length - 1,
+                role
+            });
+        }
+    });
+
+    return playedMap;
+}
+
+/**
+ * Renders a pro-grade Rosewood Guitar or Requinto fretboard inside `container`.
  */
 function renderFretboardWidget(container, options = {}) {
     if (!container) return;
     const {
         instrument = (activeVisualInstrument === 'requinto' ? 'requinto' : 'guitar'),
         concertNotes = [],
+        scaleNotes = [],
         degreeLabels = [],
         targetNotes = [],
         zoneKey = activeFretboardZone,
@@ -79,64 +140,80 @@ function renderFretboardWidget(container, options = {}) {
     const fretEnd = zone.maxFret;
     const fretCount = fretEnd - fretStart + 1;
 
-    // Build pitch-class lookup from concertNotes (with exact note spelling & harmonic role!)
-    const pcInfo = new Map();
-    const targetPcs = new Set(targetNotes.map(n => ((getMidiFromNoteName(n) % 12) + 12) % 12));
+    // 1. Exact ergonomic played positions (100% opaque, bright, with fingering 0-4!)
+    const playedPositions = pickErgonomicPlayedPositions(tuning, zone, concertNotes, degreeLabels, targetNotes, namingMode);
 
-    concertNotes.forEach((n, idx) => {
+    // 2. Background scale pitch classes (translucent / muted for harmonic context!)
+    const scalePcNames = new Map();
+    const bgSources = scaleNotes.length ? scaleNotes : concertNotes;
+    bgSources.forEach(n => {
         if (!n || typeof n !== 'string') return;
-        const m = getMidiFromNoteName(n);
-        const pc = ((m % 12) + 12) % 12;
-        const lbl = degreeLabels[idx] || '';
-        const role = (typeof getHarmonicRoleForLabel === 'function')
-            ? getHarmonicRoleForLabel(lbl)
-            : (targetPcs.has(pc) ? 'target' : 'chord');
-        if (!pcInfo.has(pc)) {
-            pcInfo.set(pc, {
-                noteName: formatNoteName(n, namingMode, false),
-                label: lbl,
-                isTarget: targetPcs.has(pc) || idx === concertNotes.length - 1,
-                role
-            });
+        const pc = ((getMidiFromNoteName(n) % 12) + 12) % 12;
+        if (!scalePcNames.has(pc)) {
+            scalePcNames.set(pc, formatNoteName(n, namingMode, false));
         }
     });
 
-    const markers = [3, 5, 7, 9, 12, 15];
+    const singleInlays = [3, 5, 7, 9, 15];
     const fretHeaders = [];
     for (let f = fretStart; f <= fretEnd; f++) {
-        fretHeaders.push(`<div class="fb-fret-num">${f === 0 ? 'Aire' : f}${markers.includes(f) ? ' •' : ''}</div>`);
+        const inlayMark = f === 12 ? ' ••' : (singleInlays.includes(f) ? ' •' : '');
+        fretHeaders.push(`<div class="fb-fret-num">${f === 0 ? 'Aire' : f}${inlayMark}</div>`);
     }
 
-    const rowsHtml = tuning.strings.map(str => {
+    const rowsHtml = tuning.strings.map((str, sIdx) => {
         const cells = [];
         for (let f = fretStart; f <= fretEnd; f++) {
             const midi = str.openMidi + f;
             const pc = ((midi % 12) + 12) % 12;
-            const info = pcInfo.get(pc);
+            const posKey = `${str.num}-${f}`;
+            const playedInfo = playedPositions.get(posKey);
+            const scaleBgName = scalePcNames.get(pc);
             const finger = computeFingerForFret(f, zone);
             const concertNameSharp = `${MIDI_TO_SHARP[pc]}${Math.floor(midi / 12) - 1}`;
             const concertNameFlat = `${MIDI_TO_FLAT[pc]}${Math.floor(midi / 12) - 1}`;
 
+            // Pearl inlay dots placed naturally between strings 3 & 4 (or 2 & 5 for fret 12)
+            let inlayHtml = '';
+            if (singleInlays.includes(f) && sIdx === 2) {
+                inlayHtml = '<span class="fb-inlay-dot"></span>';
+            } else if (f === 12 && (sIdx === 1 || sIdx === 4)) {
+                inlayHtml = '<span class="fb-inlay-dot fb-inlay-double"></span>';
+            }
+
             let dotHtml = '';
-            if (info) {
-                const roleCls = info.isTarget
+            if (playedInfo) {
+                const roleCls = playedInfo.isTarget
                     ? 'fb-dot-target'
-                    : (info.role === 'guide' ? 'fb-dot-guide' : (info.role === 'altered' ? 'fb-dot-altered' : 'fb-dot-scale'));
+                    : (playedInfo.role === 'guide' ? 'fb-dot-guide' : (playedInfo.role === 'altered' ? 'fb-dot-altered' : 'fb-dot-scale'));
                 dotHtml = `
-                    <button type="button" class="fb-dot ${roleCls}" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-pc="${pc}" title="${info.noteName} · Dedo ${finger} · Cuerda ${str.num} Traste ${f}">
-                        <span class="fb-dot-note">${info.noteName}</span>
+                    <button type="button" class="fb-dot ${roleCls}" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-pc="${pc}" title="${playedInfo.noteName} · Dedo ${finger} · Cuerda ${str.num} Traste ${f}">
+                        <span class="fb-dot-note">${playedInfo.noteName}</span>
                         <span class="fb-dot-finger">${finger}</span>
+                    </button>
+                `;
+            } else if (scaleBgName) {
+                // Other notes belonging to the scale: subtly translucent so played notes stand out cleanly!
+                dotHtml = `
+                    <button type="button" class="fb-dot fb-dot-scale-bg" data-fb-note="${concertNameSharp}" data-fb-note-flat="${concertNameFlat}" data-fb-pc="${pc}" title="${scaleBgName} (escala) · Cuerda ${str.num} Traste ${f}">
+                        <span class="fb-dot-note">${scaleBgName}</span>
                     </button>
                 `;
             } else {
                 dotHtml = `<button type="button" class="fb-empty-hit" data-fb-note="${concertNameSharp}" title="Cuerda ${str.num} Traste ${f}"></button>`;
             }
-            cells.push(`<div class="fb-cell ${f === 0 ? 'fb-nut' : ''}">${dotHtml}</div>`);
+
+            cells.push(`
+                <div class="fb-cell ${f === 0 ? 'fb-nut' : ''}" style="--str-gauge: ${str.gauge}px;">
+                    ${inlayHtml}
+                    ${dotHtml}
+                </div>
+            `);
         }
         return `
             <div class="fb-row">
                 <div class="fb-string-label">${str.num}ª ${formatNoteName(str.name, namingMode, false)}</div>
-                <div class="fb-frets-grid" style="grid-template-columns: repeat(${fretCount}, minmax(44px, 1fr));">
+                <div class="fb-frets-grid" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
                     ${cells.join('')}
                 </div>
             </div>
@@ -157,7 +234,7 @@ function renderFretboardWidget(container, options = {}) {
                 <div class="fb-board">
                     <div class="fb-header-row">
                         <div class="fb-string-label">Cda</div>
-                        <div class="fb-frets-grid" style="grid-template-columns: repeat(${fretCount}, minmax(44px, 1fr));">
+                        <div class="fb-frets-grid" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
                             ${fretHeaders.join('')}
                         </div>
                     </div>
@@ -165,7 +242,7 @@ function renderFretboardWidget(container, options = {}) {
                 </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] theme-muted">
-                <span>Número pequeño = <strong>Digitación (0 al aire · 1 índice · 2 medio · 3 anular · 4 meñique)</strong></span>
+                <span><strong>Brillantes + número (0–4):</strong> notas tocadas · <span class="opacity-60"><strong>Opacas:</strong> otras notas de la escala</span></span>
                 ${instrument === 'requinto' ? '<span class="font-semibold text-amber-600">Requinto: suena 4.ª justa arriba (+5 st) respecto a la guitarra</span>' : ''}
             </div>
         </div>
@@ -180,7 +257,7 @@ function renderFretboardWidget(container, options = {}) {
         });
     });
 
-    // Wire clickable frets to play exact concert pitch!
+    // Wire clickable frets to play exact concert pitch AND illuminate the note on the staff!
     container.querySelectorAll('[data-fb-note]').forEach(btn => {
         btn.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
@@ -188,8 +265,12 @@ function renderFretboardWidget(container, options = {}) {
             if (note && typeof playPianoKeyNote === 'function') {
                 playPianoKeyNote(note, null);
             }
+            const cardEl = container.closest('section, .card');
+            if (note && typeof highlightStaffNotesByPitch === 'function') {
+                highlightStaffNotesByPitch(cardEl, note, 360);
+            }
             btn.classList.add('fb-dot-playing');
-            setTimeout(() => btn.classList.remove('fb-dot-playing'), 320);
+            setTimeout(() => btn.classList.remove('fb-dot-playing'), 340);
         });
     });
 }
@@ -200,8 +281,9 @@ function renderFretboardWidget(container, options = {}) {
 function highlightFretboardNote(cardEl, concertNote, durationMs = 260) {
     if (!cardEl || !concertNote) return;
     const pc = ((getMidiFromNoteName(concertNote) % 12) + 12) % 12;
-    const dots = cardEl.querySelectorAll(`.fb-dot[data-fb-pc="${pc}"]`);
-    dots.forEach(dot => {
+    const dots = cardEl.querySelectorAll(`.fb-dot:not(.fb-dot-scale-bg)[data-fb-pc="${pc}"]`);
+    const targetDots = dots.length ? dots : cardEl.querySelectorAll(`.fb-dot[data-fb-pc="${pc}"]`);
+    targetDots.forEach(dot => {
         dot.classList.add('fb-dot-playing');
         setTimeout(() => dot.classList.remove('fb-dot-playing'), Math.max(120, durationMs));
     });
@@ -216,7 +298,6 @@ function mountInstrumentVisualizer(cardEl, options = {}) {
     const pianoEl = cardEl.querySelector('.piano-container');
     if (!pianoEl) return;
 
-    // Auto-switch to Requinto fretboard if user chose Requinto as their instrument!
     if (typeof currentInstrument !== 'undefined' && currentInstrument === 'Requinto' && activeVisualInstrument === 'piano') {
         activeVisualInstrument = 'requinto';
     }

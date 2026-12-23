@@ -346,8 +346,12 @@ function renderChordScalesView() {
     createPiano(pianoEl);
     paintPianoHarmonicRoles(pianoEl, exData.notes, exData.degreeLabels);
     if (typeof mountInstrumentVisualizer === 'function') {
+        const fullScaleNotes = SCALE_FORMULAS[harmony.scaleKey]
+            ? buildScale(harmony.root, SCALE_FORMULAS[harmony.scaleKey].intervals, 4)
+            : [];
         mountInstrumentVisualizer(card, {
             concertNotes: exData.notes,
+            scaleNotes: fullScaleNotes,
             degreeLabels: exData.degreeLabels,
             targetNotes: [exData.notes[0], exData.notes[exData.notes.length - 1]].filter(Boolean)
         });
@@ -530,8 +534,12 @@ function renderChordTonesView() {
     const activeLabelsCT = chordToneViewMode === 'arpeggio' ? arpeggioIntervals : lineIntervals;
     paintPianoHarmonicRoles(pianoEl, activeNotesCT, activeLabelsCT);
     if (typeof mountInstrumentVisualizer === 'function') {
+        const fullScaleNotes = SCALE_FORMULAS[harmony.scaleKey]
+            ? buildScale(harmony.root, SCALE_FORMULAS[harmony.scaleKey].intervals, 4)
+            : [];
         mountInstrumentVisualizer(card, {
             concertNotes: activeNotesCT,
+            scaleNotes: fullScaleNotes,
             degreeLabels: activeLabelsCT,
             targetNotes: [activeNotesCT[activeNotesCT.length - 1]].filter(Boolean)
         });
