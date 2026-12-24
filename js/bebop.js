@@ -605,7 +605,7 @@ function buildBebopL6Bars(rootNote, modeKey = 'imp_min') {
 
     // Default 'imp_min': Importante Menor REAL (Vm7 sobre V7, ej. Fm7 = F–Ab–C–Eb sobre Bb7 -> 11 resuelve a 3 -> ♭7 resuelve a 3 de I!)
     const b1 = [7, 10, 14, 17, 16, 14, 12, 10];
-    const l1 = ['5(1m)', '♭7(♭3m)', '9(5m)', '11(♭7m)', '3', '9', '1', '♭7'];
+    const l1 = ['5', '♭7', '9', '11', '3', '9', '1', '♭7'];
     const ev2 = [
         { type: 'note', concertNote: spRes(9), duration: '2n', slots: 4, isTarget: true, degreeLabel: '3 (Res)' },
         { type: 'rest', duration: '2n', slots: 4 }
@@ -631,6 +631,7 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
         return packed.map((b, j) => ({ ...b, barIndex: idx + j }));
     };
 
+    const vRootName = transposeChordRoot(rootNote, 7);
     const invDefs = [
         {
             name: '1.ª Inv. (desde 3.ª → I)',
@@ -638,7 +639,8 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
             semis: [4, 7, 10, 13, 12, 10, 7, 4],
             dirs: [null, null, 'b', 'b', null, 'b', null, null],
             lbls: ['3', '5', '♭7', '♭9', '1', '♭7', '5', '3'],
-            resSemi: 5, resLbl: '1 (Res)', resTag: 'Res. 3→1 (½ tono)'
+            resSemi: 5, resLbl: '1 (Res)', resTag: 'Res. 3→1 (½ tono)',
+            desc: 'Arpegia el disminuido desde la <strong>3.ª</strong> (<code>3–5–♭7–♭9</code>), baja <code>1–♭7–5–3</code> y resuelve por semitono ascendente (<code>3→1</code>) al acorde I.'
         },
         {
             name: '2.ª Inv. (desde 5.ª → I)',
@@ -646,7 +648,8 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
             semis: [7, 10, 13, 16, 14, 12, 11, 10],
             dirs: [null, 'b', 'b', null, null, null, '#', 'b'],
             lbls: ['5', '♭7', '♭9', '3', '9', '1', '7', '♭7'],
-            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)'
+            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)',
+            desc: 'Parte desde la <strong>5.ª</strong> (<code>5–♭7–♭9–3</code>), desciende con paso cromático <code>9–1–7–♭7</code> y resuelve por semitono descendente (<code>♭7→3</code>) al acorde I.'
         },
         {
             name: '3.ª Inv. (desde ♭7 → I)',
@@ -654,7 +657,8 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
             semis: [10, 13, 16, 19, 16, 13, 12, 10],
             dirs: ['b', 'b', null, null, null, 'b', null, 'b'],
             lbls: ['♭7', '♭9', '3', '5', '3', '♭9', '1', '♭7'],
-            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)'
+            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)',
+            desc: 'Parte desde la <strong>♭7</strong> (<code>♭7–♭9–3–5</code>), regresa por el disminuido <code>3–♭9–1–♭7</code> y resuelve por semitono (<code>♭7→3</code>) al acorde I.'
         },
         {
             name: '4.ª Inv. (desde ♭9 → I)',
@@ -662,7 +666,8 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
             semis: [1, 4, 7, 10, 12, 10, 7, 4],
             dirs: ['b', null, null, 'b', null, 'b', null, null],
             lbls: ['♭9', '3', '5', '♭7', '1', '♭7', '5', '3'],
-            resSemi: 5, resLbl: '1 (Res)', resTag: 'Res. 3→1 (½ tono)'
+            resSemi: 5, resLbl: '1 (Res)', resTag: 'Res. 3→1 (½ tono)',
+            desc: 'Parte desde la <strong>♭9</strong> (<code>♭9–3–5–♭7</code>), continúa por <code>1–♭7–5–3</code> y resuelve por semitono ascendente (<code>3→1</code>) a la tónica del acorde I.'
         },
         {
             name: '5. Imp. Menor + °7↓ → I',
@@ -670,7 +675,8 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
             semis: [7, 10, 14, 17, 16, 13, 12, 10],
             dirs: [null, 'b', null, null, null, 'b', null, 'b'],
             lbls: ['5', '♭7', '9', '11', '3', '♭9', '1', '♭7'],
-            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)'
+            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)',
+            desc: `Sube el <strong>Importante Menor (${vRootName}m7: 5–♭7–9–11)</strong>, enlaza <code>11→3</code> y desciende por el disminuido (<code>3–♭9–1–♭7</code>) resolviendo <code>♭7→3</code> al acorde I.`
         }
     ];
 
@@ -697,17 +703,18 @@ function buildBebopL7DimBars(rootNote, invIdx = 0) {
  * L9: Familia de 4 Dominantes (enlazadas suavemente por grado conjunto -> I) y Sustitución Tritonal (V7 ↔ ♭II7 -> I)!
  */
 function buildBebopL9FamilyTritoneBars(rootNote, modeKey = 'family', famIdx = 1) {
-    const resRoot = transposeChordRoot(rootNote, 5); // V7 -> Imaj7
-    const triRoot = transposeChordRoot(rootNote, 6); // ♭II7 (Tritono)
-    const r = getMidiFromNoteName(`${rootNote}4`);
-    const spDom = (semi, dir = null) => bebopSpell(r + semi, rootNote, 'dominant', dir);
-    const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
     const packBar = (events, chRoot, sym, chType, scKey, tag, idx) => {
         const packed = packEventsIntoExact44Bars(events, chRoot, sym, chType, scKey, tag);
         return packed.map((b, j) => ({ ...b, barIndex: idx + j }));
     };
 
     if (modeKey === 'tritone') {
+        const resRoot = transposeChordRoot(rootNote, 5); // V7 -> Imaj7
+        const rRaw = getMidiFromNoteName(`${rootNote}4`);
+        const r = rRaw >= 67 ? rRaw - 12 : rRaw;
+        const triRoot = getNoteWithOctave(r + 6, [], 'b').replace(/\d+$/, ''); // Prefer flat spelling (Gb7 on C7 -> Fmaj7!)
+        const spDom = (semi, dir = null) => bebopSpell(r + semi, rootNote, 'dominant', dir);
+        const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
         // Sustitución Tritonal (ej. C7 -> Gb7 -> Fmaj7): arpegia ♭II7 (♭5–♭7–♭9–3) y resuelve por semitono a 1 de I!
         const b1 = [6, 10, 13, 16, 13, 10, 8, 6];
         const d1 = ['b', 'b', 'b', null, 'b', 'b', 'b', 'b'];
@@ -722,17 +729,25 @@ function buildBebopL9FamilyTritoneBars(rootNote, modeKey = 'family', famIdx = 1)
         ];
     }
 
-    // Familia de 4 Dominantes (ej. C7 ↔ Eb7 sobre C♯°7): conecta 3–5–♭7 de V7 con 1–♭7–6–5 de su hermana a 3.ªm y resuelve a 3 de I!
-    const sisRoot = transposeChordRoot(rootNote, 3);
+    // Familia de 4 Dominantes: usa la familia seleccionada (famIdx: 0=C°7, 1=C♯°7, 2=D°7) para cambiar acordes y notas!
+    const fam = BARRY_DIM_FAMILIES[famIdx] || BARRY_DIM_FAMILIES[1];
+    const famRoot = fam.dominants[0];
+    const sisRoot = fam.dominants[1];
+    const resRoot = transposeChordRoot(famRoot, 5);
+    const rRaw = getMidiFromNoteName(`${famRoot}4`);
+    const r = rRaw >= 67 ? rRaw - 12 : rRaw;
+    const spDom = (semi, dir = null) => bebopSpell(r + semi, famRoot, 'dominant', dir);
+    const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
+
     const b1 = [4, 7, 10, 13, 15, 13, 12, 10];
     const d1 = [null, null, 'b', 'b', 'b', 'b', null, 'b'];
-    const l1 = ['3', '5', '♭7', '♭9', '1*(♯9)', '♭7*', '6*', '♭7'];
+    const l1 = ['3', '5', '♭7', '♭9', '♯9', '♭7*', '6*', '♭7'];
     const ev2 = [
         { type: 'note', concertNote: spRes(9), duration: '2n', slots: 4, isTarget: true, degreeLabel: '3 (Res)' },
         { type: 'rest', duration: '2n', slots: 4 }
     ];
     return [
-        ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, d1[i]), duration: '8n', slots: 1, isTarget: i === 0 || i === 4 || i === 7, degreeLabel: l1[i] })), rootNote, '7', '7', 'mixolydian', `${rootNote}7 ↔ ${sisRoot}7`, 0),
+        ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, d1[i]), duration: '8n', slots: 1, isTarget: i === 0 || i === 4 || i === 7, degreeLabel: l1[i] })), famRoot, '7', '7', 'mixolydian', `${famRoot}7 ↔ ${sisRoot}7`, 0),
         ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', 'Res. ♭7→3 (½ tono)', 1)
     ];
 }
@@ -2878,7 +2893,7 @@ function renderBebopView() {
                     <div class="flex flex-wrap gap-1.5">
                         ${l7Data.invDefs.map((d, i) => `<button type="button" class="pill-toggle-btn ${i === bebopDimInvIdx ? 'active' : ''}" data-bebop-dim-inv="${i}">${d.name}</button>`).join('')}
                     </div>
-                    <p class="text-xs theme-muted">Sobre <strong>${rootLabel}7 → ${resLabel}Δ7</strong>: arpegia el disminuido sobre la 3.ª (<strong>${thirdRoot}°7</strong>: <code>3–5–♭7–♭9</code>) con ortografía exacta de <code>♭9</code> y resolución por semitono hacia <strong>${resLabel}Δ7</strong>.</p>
+                    <p class="text-xs theme-muted">Sobre <strong>${rootLabel}7 → ${resLabel}Δ7</strong> (<strong>${thirdRoot}°7</strong>): ${l7Data.inv.desc}</p>
                 </div>
             `;
         } else if (bebopLessonIdx === 7) {
@@ -2914,8 +2929,12 @@ function renderBebopView() {
         } else if (bebopLessonIdx === 8) {
             // L9: Familia de 4 Dominantes, Sustitución Tritonal y Frases 5–4–3–2 (TODAS conectadas y resolviendo a I!)
             const fam = BARRY_DIM_FAMILIES[bebopDimFamilyIdx] || BARRY_DIM_FAMILIES[1];
-            const triLabel = formatNoteName(transposeChordRoot(trRoot, 6), noteNamingMode);
+            const triFlat = getNoteWithOctave(getMidiFromNoteName(`${trRoot}4`) + 6, [], 'b').replace(/\d+$/, '');
+            const triLabel = formatNoteName(triFlat, noteNamingMode);
             const resLabel = formatNoteName(transposeChordRoot(trRoot, 5), noteNamingMode);
+            const famResLabel = formatNoteName(transposeChordRoot(transposeChordRoot(fam.dominants[0], inst.semitones), 5), noteNamingMode);
+            const famDom0 = formatNoteName(transposeChordRoot(fam.dominants[0], inst.semitones), noteNamingMode);
+            const famDom1 = formatNoteName(transposeChordRoot(fam.dominants[1], inst.semitones), noteNamingMode);
             if (bebopL9ModeKey === 'phrases') {
                 const phr = buildBarryTroublePhraseEvents(bebopRoot, bebopPhraseKey);
                 const vBars = packEventsIntoExact44Bars(phr.events, bebopRoot, '7', '7', 'mixolydian', phr.title.slice(0, 16));
@@ -2935,7 +2954,7 @@ function renderBebopView() {
                         <div class="flex flex-wrap gap-1.5">
                             ${BARRY_DIM_FAMILIES.map((f, i) => `<button type="button" class="pill-toggle-btn ${i === bebopDimFamilyIdx ? 'active' : ''}" data-bebop-dim-fam="${i}">${f.dimName.split(' (')[0]} → ${f.dominants.map(x => x + '7').join('·')}</button>`).join('')}
                         </div>
-                        <p class="text-xs theme-muted"><strong>Tritonos de la familia:</strong> ${fam.tritonePairs} · Enlace melódico fluido hacia <strong>${resLabel}Δ7</strong>.</p>
+                        <p class="text-xs theme-muted"><strong>Familia ${fam.dimName.split(' (')[0]}</strong> (Tritonos: ${fam.tritonePairs}): enlaza <strong>${famDom0}7 ↔ ${famDom1}7</strong> resolviendo por semitono hacia <strong>${famResLabel}Δ7</strong>.</p>
                     ` : bebopL9ModeKey === 'tritone' ? `
                         <p class="text-xs theme-muted">Superpone el arpegio del sustituto tritonal <strong>${triLabel}7</strong> sobre <strong>${rootLabel}7</strong> resolviendo por semitono descendente hacia la tónica de <strong>${resLabel}Δ7</strong>.</p>
                     ` : `

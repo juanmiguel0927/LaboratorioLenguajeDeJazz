@@ -64,26 +64,28 @@ function getGlossaryContent() {
             <li><button class="interactive-sigla" data-sigla="WB">${soundIcon} WB</button>: <strong>Whole Step Below</strong> (Tono Entero Abajo).</li>
         </ul>
 
-        <h2>4. Metodología Bebop</h2>
+        <h2>4. Metodología Bebop (12 Lecciones · 55 Sub-temas)</h2>
         <ul>
-            <li><strong>Esquema de Escalas (<em>Outlining</em>):</strong> Reducción armónica a V–I (2 compases = Up &amp; Down; 1 compás = Up; ½ compás = 1–2–3–5).</li>
-            <li><strong>4 Escalas de 8 Sonidos:</strong> Mayor 6.ª Disminuida, Menor 6.ª Disminuida, Dominante Disminuida y Dominante ♭5 Disminuida.</li>
-            <li><strong>Reglas de Notas Extras:</strong> Pares con Pares (0 o 2 extras) e Impares con Impares (1 o 3 extras) para alinear los tonos del acorde en tiempos fuertes.</li>
-            <li><strong>4 Normas, <em>Pivoting</em>, Importante Menor, Disminuido en la 3.ª, Sustitución Tritonal, Frases 5–4–3–2 y Turnarounds:</strong> Herramientas progresivas paso a paso en la pestaña <strong>Bebop</strong> e integradas al final en el repertorio.</li>
+            <li><strong>Notas de Paso (L1–L2):</strong> 1 nota extra desde tónica (<code>8–7–♭7</code> en Dominante; <code>6–♭6–5</code> en Mayor/Menor) y normas completas para iniciar en cualquier grado: Pares (0 o 2 extras) e Impares (1 o 3 extras).</li>
+            <li><strong>Rutina Diatónica (L3) y Escalas 6+°7 (L4):</strong> Terceras, Tríadas en Tresillos, Cuatríadas I–VII, CB a contratiempo + Tresillo, Pivoting diatónico, frases ii–V–I y las 4 escalas de 8 sonidos (<code>I6+VII°7</code>, <code>Im6+VII°7</code>, <code>I7+II°7</code>, <code>I7♭5+II°7</code>).</li>
+            <li><strong>4 Normas (L5), Pivoting e Importante Menor (L6):</strong> Cuatríadas y tresillos reales, cambio de octava (<em>Pivoting</em>), superposición del <strong>Importante Menor (<code>Vm7</code> sobre <code>V7</code>)</strong> y del arpegio <code>♭VIIΔ7</code> resolviendo a I.</li>
+            <li><strong>Disminuido sobre la 3.ª (L7) y Finales V7→I (L8):</strong> Las 4 inversiones de <code>°7</code> (desde 3.ª, 5.ª, ♭7 y ♭9) + <code>Imp. Menor + °7↓</code> resolviendo por semitono a I; Esquemas V7→I (con <strong>ligado de prolongación</strong> en Esquema 2) y Finales #1 y #2 en contratiempo <code>1&amp;</code> y <code>3&amp;</code>.</li>
+            <li><strong>Familia de 4 Dominantes, Tritono y Frases 5–4–3–2 (L9):</strong> Las 3 familias disminuidas (<code>C°7, C♯°7, D°7</code>), sustitución tritonal (<code>V7 ↔ ♭II7 → I</code>) y frases conectadas hacia I.</li>
+            <li><strong>Extensión Bebop (L10) y Movimiento Perpetuo / Enlaces Simétricos (L11–L12):</strong> <em>Deflexión en la 5.ª</em>, extensión desde <code>♭7</code> (<code>♭VIIΔ9</code>), <em>Encierros</em>, <em>Giros (Turns)</em> y <em>Spins</em>, <strong>Movimiento Perpetuo</strong> (<code>ii7 → V7♭9</code> por ciclo de 4.ªs), <strong>Calistenia Bebop</strong> e injertos de <strong>Disminuida ST (<code>V7♭9</code>)</strong> y <strong>Tonos Enteros (<code>V7♯5</code>)</strong>.</li>
         </ul>
 
-        <h2>5. Repertorio, Lead Sheet, Swing Feel, Compás Fantasma y MIDI</h2>
+        <h2>5. Repertorio, Solos Orgánicos, Lead Sheet, Swing Feel y MIDI</h2>
         <ul>
-            <li><strong>Lead Sheet Sincronizado:</strong> Partitura real (4 compases/sistema en PC, 2 compases/sistema grandes en celular) con nombre de nota, intervalo debajo sin solapar, tiempos <code>1 2 3 4</code>, todos los tonos del acorde en color ámbar, barras de repetición (<code>||: :||</code>), casillas (<code>1. / 2.</code>) y cursor playhead en tiempo real.</li>
-            <li><strong>Modo 1 SÍ / 1 NO (y Viceversa) + Compás Fantasma:</strong> La 1.ª vuelta suena completa; la 2.ª alterna compases pares SÍ / impares NO; la 3.ª invierte (viceversa). Con <strong>👻 Fantasma</strong> también se silencia el piano en tu turno dejando solo Bajo y Batería.</li>
-            <li><strong>Swing Feel Ajustable (50% · 60% · 66%) y Bucle A–B:</strong> Regula el swing de corcheas, crea bucles de frase con incremento automático <code>+5 BPM</code>, regenera frases individuales de 4 compases (<code>🎲 F1, F2...</code>), entrena cadencias <strong>ii–V–I en los 12 tonos</strong> y exporta en <strong>PDF</strong> o <strong>MIDI (.mid)</strong> multipista.</li>
+            <li><strong>Solos Orgánicos Compás a Compás:</strong> El generador conecta cada compás con el siguiente mediante seguimiento continuo de registro (octavación inteligente), conducción de voces por semitono/tono (<code>±1/±2</code> st) en la barra de compás y respiración natural cada 4 compases.</li>
+            <li><strong>Lead Sheet Sincronizado y Paso a Paso:</strong> Partitura real (4 compases/sistema en PC, 2 compases grandes en celular) con nombre de nota, intervalo debajo sin solapar, tiempos <code>1 2 3 4</code>, barras de repetición (<code>||: :||</code>), casillas (<code>1. / 2.</code>), cursor en tiempo real, <strong>Contador Visual de Tiempos</strong> (Tiempo 1 destacado) y avance manual <strong>⏮ Nota / Nota ⏭</strong>.</li>
+            <li><strong>Modo 1 SÍ / 1 NO (y Viceversa), Fantasma, Swing y MIDI:</strong> La 1.ª vuelta suena completa; la 2.ª alterna compases pares/impares; la 3.ª invierte. Incluye <strong>👻 Fantasma</strong>, <strong>Swing Feel (50% · 60% · 66%)</strong>, <strong>Bucle A–B</strong> con <code>+5 BPM</code>, regeneración de frases (<code>🎲 F1, F2...</code>), cadencias <strong>ii–V–I en 12 tonos</strong> y exportación <strong>PDF</strong> y <strong>MIDI (.mid)</strong>.</li>
         </ul>
 
-        <h2>6. Piano, Mástil de Guitarra / Requinto por Zonas y Pantalla Completa</h2>
+        <h2>6. Piano, Mástil de Guitarra / Requinto, Oído Acumulativo y Pantalla Completa</h2>
         <ul>
-            <li><strong>Visualizador Interactivo:</strong> Alterna entre <strong>🎹 Piano</strong>, <strong>🎸 Guitarra (E–A–D–G–B–E)</strong>, <strong>🎸 Requinto (A–D–G–C–E–A, transpositor +5 semitonos / 4.ª justa arriba)</strong> o <strong>Ambos</strong>. Organizado en <strong>5 Zonas del mástil</strong> con nombre de nota y digitación de mano izquierda (<code>0</code> al aire, <code>1–4</code> dedos).</li>
-            <li><strong>Colores Armónicos y Comparador A/B:</strong> Tonos Guía (<code>3/7</code>) en <strong>verde esmeralda</strong>, Tensiones Alteradas (<code>♭9, ♯9, ♭5, ♯11, ♭13</code>) en <strong>rosa</strong>, y botón <strong>🔄 Comparar A/B</strong> para contrastar dos escalas sobre el mismo acorde.</li>
-            <li><strong>Pantalla Completa y Oído Integral:</strong> Botón <strong>⛶ Pantalla Completa</strong> en escritorio y activación automática en celular al pulsar Play; <strong>Entrenamiento Auditivo</strong> integral de Escalas, Combinaciones, Aproximaciones y Bebop; y <strong>Progreso, Gamificación, DOFA y Reinicio</strong> (Lección, Nivel o Todo).</li>
+            <li><strong>Visualizador Unificado (Octava Exacta):</strong> Alterna entre <strong>🎹 Piano (C3–C6)</strong>, <strong>🎸 Guitarra (E–A–D–G–B–E)</strong>, <strong>🎸 Requinto (A–D–G–C–E–A, transpositor +5 st / 4.ª justa arriba)</strong> o <strong>Ambos</strong>. Organizado en <strong>5 Zonas del mástil</strong> con digitación ergonómica (<code>1–4</code>) y cuerda al aire opcional; al tocar una tecla o traste alumbra la altura exacta en el pentagrama.</li>
+            <li><strong>Oído Estrictamente Acumulativo:</strong> En Práctica Guiada evalúa únicamente lo estudiado hasta tu lección actual (Escalas, Combinaciones, Aproximaciones y los 12 niveles Bebop) y suma contenidos conforme avanzas.</li>
+            <li><strong>Pantalla Completa y Progreso/DOFA:</strong> Botón <strong>⛶ Pantalla Completa</strong> en escritorio; en celular se activa automáticamente al dar Play y sale al pulsar Detener o <strong>✕ Salir</strong>. Revisa tu avance, gamificación, gráficos y <strong>Matriz DOFA</strong> en cualquier momento.</li>
         </ul>
     `;
 }
