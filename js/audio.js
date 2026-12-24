@@ -5,6 +5,13 @@ let pianoSamplerLoaded = false;
 let masterOut = null;
 let masterBus = null;
 let dryBus = null;
+let masterVolumePercent = (() => {
+    try {
+        const saved = parseInt(localStorage.getItem('jazzLabMasterVol'), 10);
+        if (!isNaN(saved) && saved >= 25 && saved <= 200) return saved;
+    } catch (_) { /* ignore */ }
+    return (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) ? 135 : 100;
+})();
 let isAudioReady = false;
 let isPlaying = false;
 let isPlayingAll = false;
@@ -13,16 +20,43 @@ let lastApproachEndAudioTime = 0;
 let backingApproachHasEntered = false;
 let lastBackingApproachSig = '';
 
+function computeMasterGainValue(pct = masterVolumePercent) {
+    const mobile = isMobileAudioDevice();
+    const baseGain = mobile ? 0.78 : 0.68;
+    return Math.max(0.15, Math.min(2.2, baseGain * (pct / 100)));
+}
+
+function setMasterVolumePercent(pct) {
+    const clamped = Math.max(25, Math.min(200, Math.round(Number(pct) || 100)));
+    masterVolumePercent = clamped;
+    try { localStorage.setItem('jazzLabMasterVol', String(clamped)); } catch (_) { /* ignore */ }
+    if (masterOut && masterOut.gain) {
+        const targetVal = computeMasterGainValue(clamped);
+        try {
+            if (typeof masterOut.gain.rampTo === 'function') masterOut.gain.rampTo(targetVal, 0.04);
+            else masterOut.gain.value = targetVal;
+        } catch (_) {
+            masterOut.gain.value = targetVal;
+        }
+    }
+    const slider = document.getElementById('master-volume-slider');
+    if (slider && String(slider.value) !== String(clamped)) slider.value = String(clamped);
+    const lbl = document.getElementById('master-volume-label');
+    if (lbl) lbl.textContent = `${clamped}%`;
+    return clamped;
+}
+
 function getMasterOutput() {
     if (masterOut) return masterOut;
     const mobile = isMobileAudioDevice();
-    // Single shared linear gain stage: zero DynamicsCompressorNode distortion on Android Chrome!
+    const initGain = computeMasterGainValue(masterVolumePercent);
+    // Single shared linear gain stage on mobile (zero DynamicsCompressorNode distortion on Android Chrome!)
     if (mobile) {
-        masterOut = new Tone.Gain(0.55).toDestination();
+        masterOut = new Tone.Gain(initGain).toDestination();
         return masterOut;
     }
-    const limiter = new Tone.Limiter(-2).toDestination();
-    masterOut = new Tone.Gain(0.68).connect(limiter);
+    const limiter = new Tone.Limiter(-1.5).toDestination();
+    masterOut = new Tone.Gain(initGain).connect(limiter);
     return masterOut;
 }
 

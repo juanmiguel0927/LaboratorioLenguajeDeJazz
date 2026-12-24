@@ -1535,6 +1535,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof setupAnalyticsControls === 'function') setupAnalyticsControls();
     if (typeof setupGuidedModeControls === 'function') setupGuidedModeControls();
 
+    // Master Volume control (with boost up to 200% for mobile speakers!)
+    if (typeof setMasterVolumePercent === 'function' && typeof masterVolumePercent !== 'undefined') {
+        setMasterVolumePercent(masterVolumePercent);
+        document.getElementById('master-volume-slider')?.addEventListener('input', e => {
+            setMasterVolumePercent(e.target.value);
+        });
+        document.getElementById('master-vol-minus')?.addEventListener('click', () => {
+            setMasterVolumePercent(masterVolumePercent - 15);
+        });
+        document.getElementById('master-vol-plus')?.addEventListener('click', () => {
+            setMasterVolumePercent(masterVolumePercent + 15);
+        });
+    }
+
     document.querySelectorAll('[data-ear-cat]').forEach(btn => {
         btn.addEventListener('click', () => {
             if (typeof earTrainerCategory !== 'undefined') {
