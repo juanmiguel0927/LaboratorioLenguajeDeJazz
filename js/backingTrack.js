@@ -66,25 +66,27 @@ function initBackingSynths() {
     backingBassSub = null;
 
     if (mobile) {
-        // ZERO NoiseSynth / ZERO MembraneSynth on mobile!
-        // NoiseSynth & MembraneSynth caused the harsh static/crackle bursts heard in mobile Chrome.
-        // Instead use ultra-clean, zero-glitch soft sine percussion (like iReal Pro's clean jazz brush/stick)!
-        backingKick = new Tone.Synth({
-            volume: -22,
-            oscillator: { type: 'sine' },
-            envelope: { attack: 0.012, decay: 0.08, sustain: 0, release: 0.04 }
+        // Ultra-clean, zero-static, non-beepy acoustic brush/kick percussion on mobile
+        // (uses the exact clean low-CPU MembraneSynth rim/brush envelope that sounded crisp in Count-In!)
+        backingKick = new Tone.MembraneSynth({
+            volume: -24,
+            pitchDecay: 0.025,
+            octaves: 1.4,
+            envelope: { attack: 0.008, decay: 0.09, sustain: 0, release: 0.04 }
         }).connect(dry);
 
-        backingHiHat = new Tone.Synth({
-            volume: -24,
-            oscillator: { type: 'triangle' },
-            envelope: { attack: 0.004, decay: 0.022, sustain: 0, release: 0.01 }
+        backingHiHat = new Tone.MembraneSynth({
+            volume: -26,
+            pitchDecay: 0.004,
+            octaves: 0.5,
+            envelope: { attack: 0.002, decay: 0.018, sustain: 0, release: 0.008 }
         }).connect(bus);
 
-        backingRide = new Tone.Synth({
-            volume: -26,
-            oscillator: { type: 'sine' },
-            envelope: { attack: 0.004, decay: 0.032, sustain: 0, release: 0.015 }
+        backingRide = new Tone.MembraneSynth({
+            volume: -29,
+            pitchDecay: 0.003,
+            octaves: 0.4,
+            envelope: { attack: 0.002, decay: 0.022, sustain: 0, release: 0.01 }
         }).connect(bus);
     } else {
         // Gentle Jazz Kick Drum
@@ -217,7 +219,7 @@ function triggerDrumRide(t, vel = 0.7) {
     try {
         const safeT = Math.max(Tone.now() + 0.006, t + 0.006);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
-            backingRide.triggerAttackRelease('E6', '32n', safeT, vel * 0.55);
+            backingRide.triggerAttackRelease('C6', '64n', safeT, vel * 0.42);
         } else {
             backingRide.triggerAttackRelease('16n', safeT, vel);
         }
@@ -229,7 +231,7 @@ function triggerDrumHiHat(t, vel = 0.8) {
     try {
         const safeT = Math.max(Tone.now() + 0.006, t + 0.006);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
-            backingHiHat.triggerAttackRelease('B5', '32n', safeT, vel * 0.6);
+            backingHiHat.triggerAttackRelease('G5', '64n', safeT, vel * 0.5);
         } else {
             backingHiHat.triggerAttackRelease('16n', safeT, vel);
         }
@@ -240,7 +242,7 @@ function triggerDrumKick(t, vel = 0.35) {
     if (!backingKick) return;
     try {
         const safeT = Math.max(Tone.now() + 0.005, t + 0.005);
-        const pitch = (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) ? 'G2' : 'C1';
+        const pitch = (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) ? 'E2' : 'C1';
         backingKick.triggerAttackRelease(pitch, '16n', safeT, vel);
     } catch (_) { /* ignore */ }
 }
