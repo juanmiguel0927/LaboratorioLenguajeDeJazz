@@ -29,6 +29,7 @@ let bebopDrillChecks = {};       // Pre-repertoire guided checklist per lesson
 let bebopCompleted = {};         // { BH1: true, ... } persisted in localStorage
 let bebopIsPlaying = false;
 let bebopStopFlag = false;
+let bebopPlaySessionId = 0;
 let bebopSleepTimer = null;
 let bebopSleepResolve = null;
 let bebopCustomBpm = null;       // null = tune's exact original BPM, or user-adjusted BPM
@@ -39,6 +40,7 @@ let bebopStepNoteIdx = -1;       // Manual note-by-note step cursor across barsT
 function stopBebopPlaybackNow() {
     bebopStopFlag = true;
     bebopIsPlaying = false;
+    bebopPlaySessionId++;
     if (bebopSleepTimer) {
         clearTimeout(bebopSleepTimer);
         bebopSleepTimer = null;
@@ -2433,6 +2435,7 @@ async function playBebopBars(leadBars, options = {}) {
 
     bebopIsPlaying = true;
     bebopStopFlag = false;
+    const sessionId = ++bebopPlaySessionId;
     const playBtn = document.getElementById('bebop-sticky-play-btn');
     if (playBtn) {
         playBtn.textContent = '⏹️ Detener';
@@ -2445,38 +2448,39 @@ async function playBebopBars(leadBars, options = {}) {
     try {
         if (typeof backingCountInEnabled !== 'undefined' && backingCountInEnabled && typeof runCountIn4Beats === 'function') {
             await runCountIn4Beats();
-            if (bebopStopFlag) return;
+            if (bebopStopFlag || sessionId !== bebopPlaySessionId) return;
         }
 
         const quarterSec = 60 / bpm;
-        const quarterMs = quarterSec * 1000;
-        const eighthMs = quarterMs / 2;
+        const barDurSec = quarterSec * 4;
+        const eighthSec = quarterSec / 2;
+        const mobile = typeof isMobileAudioDevice === 'function' && isMobileAudioDevice();
+        const getNow = () => (typeof Tone !== 'undefined' && typeof Tone.immediate === 'function') ? Tone.immediate() : Tone.now();
         const order = playbackOrder && playbackOrder.length ? playbackOrder : leadBars.map((_, i) => i);
         let startPos = order.indexOf(startBarIdx);
         if (startPos < 0) startPos = 0;
 
         const totalPasses = (typeof backingAlternateBars !== 'undefined' && backingAlternateBars) ? 3 : 1;
+        // Monotonic hardware Web Audio clock across ALL bars (ZERO JS setTimeout drift or Android barline stutter!)
+        let nextBarStart = getNow() + 0.08;
+
         for (let passIdx = 0; passIdx < totalPasses; passIdx++) {
-            if (bebopStopFlag) break;
+            if (bebopStopFlag || sessionId !== bebopPlaySessionId) break;
             const passStart = passIdx === 0 ? startPos : 0;
             for (let p = passStart; p < order.length; p++) {
-                if (bebopStopFlag) break;
+                if (bebopStopFlag || sessionId !== bebopPlaySessionId) break;
                 const bIdx = order[p];
                 const lb = leadBars[bIdx];
                 const nextLb = leadBars[order[(p + 1) % order.length]] || lb;
                 if (!lb) continue;
 
-                if (typeof highlightLeadSheetBar === 'function') highlightLeadSheetBar(bIdx);
-                if (typeof window !== 'undefined' && typeof window._bebopSyncVisualizerForBar === 'function') {
-                    window._bebopSyncVisualizerForBar(bIdx);
+                // Ensure barStart is never in the past if tab was backgrounded
+                const curNow = getNow();
+                if (nextBarStart < curNow + 0.03) {
+                    nextBarStart = curNow + 0.05;
                 }
-                const barCounter = document.getElementById('bebop-live-bar-indicator');
-                if (barCounter) {
-                    const passLbl = totalPasses > 1
-                        ? (passIdx === 0 ? ' · V1 (Todo)' : (passIdx === 1 ? ' · V2 (1 sí/1 no)' : ' · V3 (Viceversa)'))
-                        : '';
-                    barCounter.textContent = `Compás #${bIdx + 1} / ${leadBars.length}${passLbl}`;
-                }
+                const barStart = nextBarStart;
+                nextBarStart = barStart + barDurSec;
 
                 const altActive = typeof isBarMelodyActiveForPass === 'function'
                     ? isBarMelodyActiveForPass(p, passIdx)
@@ -2485,20 +2489,35 @@ async function playBebopBars(leadBars, options = {}) {
                 const ghostMuteChords = typeof isBarGhostMutedForPass === 'function'
                     ? isBarGhostMutedForPass(p, passIdx)
                     : false;
+                const layers = typeof backingLayers !== 'undefined' ? backingLayers : { chords: true, bass: true, drums: true };
+                const swingRatio = (typeof backingSwingRatio === 'number') ? backingSwingRatio : 0.60;
 
-                // FULL JAZZ RHYTHM SECTION per bar: Piano Comping + 4-Beat Walking Bass + Swing Ride / Hi-Hat / Kick!
-                const nowSec = typeof Tone.immediate === 'function' ? Tone.immediate() : Tone.now();
-                const barStart = nowSec + 0.02;
+                // Schedule bar-level visuals on Tone.Draw (never blocks audio thread!)
+                const passLbl = totalPasses > 1
+                    ? (passIdx === 0 ? ' · V1 (Todo)' : (passIdx === 1 ? ' · V2 (1 sí/1 no)' : ' · V3 (Viceversa)'))
+                    : '';
+                Tone.Draw.schedule(() => {
+                    if (bebopStopFlag || sessionId !== bebopPlaySessionId) return;
+                    if (typeof highlightLeadSheetBar === 'function') highlightLeadSheetBar(bIdx);
+                    // Skip heavy DOM re-render of Piano/Fretboard on mobile during fast playback so main thread stays 60fps!
+                    if (!mobile && typeof window !== 'undefined' && typeof window._bebopSyncVisualizerForBar === 'function') {
+                        window._bebopSyncVisualizerForBar(bIdx);
+                    }
+                    const barCounter = document.getElementById('bebop-live-bar-indicator');
+                    if (barCounter) {
+                        barCounter.textContent = `Compás #${bIdx + 1} / ${leadBars.length}${passLbl}`;
+                    }
+                }, barStart);
+
                 for (let beat = 0; beat < 4; beat++) {
                     Tone.Draw.schedule(() => {
-                        if (!bebopStopFlag && typeof renderVisualBeatCounter === 'function') {
+                        if (!bebopStopFlag && sessionId === bebopPlaySessionId && typeof renderVisualBeatCounter === 'function') {
                             renderVisualBeatCounter(beat + 1, 4, `Compás #${bIdx + 1}`);
                         }
                     }, barStart + beat * quarterSec);
                 }
-                const layers = typeof backingLayers !== 'undefined' ? backingLayers : { chords: true, bass: true, drums: true };
-                const swingRatio = (typeof backingSwingRatio === 'number') ? backingSwingRatio : 0.60;
 
+                // 1. Rhythm Section scheduled on exact hardware Web Audio clock
                 if (layers.chords && !ghostMuteChords && typeof triggerCompChord === 'function') {
                     const rMidi = getMidiFromNoteName(`${lb.bar.root}3`);
                     const formula = CHORD_FORMULAS[lb.bar.chordType] || CHORD_FORMULAS['7'];
@@ -2532,58 +2551,79 @@ async function playBebopBars(leadBars, options = {}) {
                     }
                 }
 
+                // 2. ALL Melody Notes of this bar scheduled on exact hardware Web Audio clock (ZERO setTimeout per note!)
+                let evOffsetSec = 0;
                 for (let i = 0; i < lb.events.length; i++) {
-                    if (bebopStopFlag) break;
                     const ev = lb.events[i];
                     const slotVal = ev.startSlot !== undefined ? ev.startSlot : i;
-                    let durMs;
+                    let evDurSec;
                     if (ev.tupletGroup) {
-                        durMs = Math.round(quarterMs / 3);
+                        evDurSec = quarterSec / 3;
                     } else if ((ev.slots || 1) === 1) {
                         const isDownbeatEighth = Math.round(slotVal) % 2 === 0;
-                        durMs = Math.round(quarterMs * (isDownbeatEighth ? swingRatio : (1 - swingRatio)));
+                        evDurSec = quarterSec * (isDownbeatEighth ? swingRatio : (1 - swingRatio));
                     } else {
-                        durMs = Math.round((ev.slots || 1) * eighthMs);
+                        evDurSec = (ev.slots || 1) * eighthSec;
+                    }
+                    const evTime = barStart + evOffsetSec;
+                    const evDurMs = Math.round(evDurSec * 1000);
+                    evOffsetSec += evDurSec;
+
+                    if (ev.type === 'note' && ev.concertNote && melodyAllowed && !ev.tieFromPrev && typeof triggerLeadNote === 'function') {
+                        let toneDur = Math.max(0.06, evDurSec * 0.92);
+                        if (ev.tieToNext) {
+                            const nextEv = (i + 1 < lb.events.length) ? lb.events[i + 1] : (nextLb && nextLb.events ? nextLb.events[0] : null);
+                            if (nextEv && nextEv.tieFromPrev) {
+                                toneDur = Math.max(0.25, evDurSec + (nextEv.slots || 1) * eighthSec * 0.95);
+                            }
+                        }
+                        triggerLeadNote(ev.concertNote, toneDur, evTime, ev.isTarget ? 0.9 : 0.8);
                     }
 
-                    if (typeof updateLeadSheetPlayhead === 'function') {
-                        updateLeadSheetPlayhead(bIdx, slotVal, 8);
-                    }
-                    if (ev.type === 'note' && ev.concertNote && melodyAllowed) {
-                        if (!ev.tieFromPrev && typeof triggerLeadNote === 'function') {
-                            let toneDur = ev.tupletGroup ? '8t' : (ev.duration || '8n');
-                            if (ev.tieToNext) {
-                                const nextEv = (i + 1 < lb.events.length) ? lb.events[i + 1] : (nextLb && nextLb.events ? nextLb.events[0] : null);
-                                if (nextEv && nextEv.tieFromPrev) {
-                                    const nextMs = Math.round((nextEv.slots || 1) * eighthMs);
-                                    toneDur = Math.max(0.25, (durMs + nextMs) / 1000);
+                    // Visual playhead & note lighting synced via Tone.Draw
+                    Tone.Draw.schedule(() => {
+                        if (bebopStopFlag || sessionId !== bebopPlaySessionId) return;
+                        if (typeof updateLeadSheetPlayhead === 'function') {
+                            updateLeadSheetPlayhead(bIdx, slotVal, 8);
+                        }
+                        if (ev.type === 'note' && ev.concertNote) {
+                            if (typeof flashLeadSheetNote === 'function') {
+                                flashLeadSheetNote(bIdx, slotVal, evDurMs);
+                            }
+                            if (!mobile) {
+                                const mainCard = document.getElementById('bebop-main-card');
+                                if (mainCard) {
+                                    const keyEl = mainCard.querySelector(`.piano-key[data-note="${ev.concertNote}"]`)
+                                        || mainCard.querySelector(`.piano-key[data-note-flat="${ev.concertNote}"]`);
+                                    if (keyEl) {
+                                        keyEl.classList.add('key-playing');
+                                        setTimeout(() => keyEl.classList.remove('key-playing'), Math.max(100, evDurMs));
+                                    }
+                                    if (typeof highlightFretboardNote === 'function') {
+                                        highlightFretboardNote(mainCard, ev.concertNote, evDurMs);
+                                    }
                                 }
                             }
-                            const trigNow = typeof Tone.immediate === 'function' ? Tone.immediate() : Tone.now();
-                            triggerLeadNote(ev.concertNote, toneDur, trigNow, ev.isTarget ? 0.9 : 0.8);
                         }
-                        if (typeof flashLeadSheetNote === 'function') {
-                            flashLeadSheetNote(bIdx, slotVal, durMs);
-                        }
-                        const mainCard = document.getElementById('bebop-main-card');
-                        if (mainCard) {
-                            const keyEl = mainCard.querySelector(`.piano-key[data-note="${ev.concertNote}"]`)
-                                || mainCard.querySelector(`.piano-key[data-note-flat="${ev.concertNote}"]`);
-                            if (keyEl) {
-                                keyEl.classList.add('key-playing');
-                                setTimeout(() => keyEl.classList.remove('key-playing'), Math.max(120, durMs));
-                            }
-                            if (typeof highlightFretboardNote === 'function') {
-                                highlightFretboardNote(mainCard, ev.concertNote, durMs);
-                            }
-                        }
-                    }
-                    await bebopAbortableSleep(durMs);
+                    }, evTime);
                 }
+
+                // 3. Sleep ONCE per bar, waking 140ms BEFORE nextBarStart so the next bar is pre-scheduled with ZERO stutter!
+                const wakeTarget = nextBarStart - 0.14;
+                const sleepMs = Math.max(25, Math.round((wakeTarget - getNow()) * 1000));
+                await bebopAbortableSleep(sleepMs);
             }
         }
+
+        // Wait cleanly for the final bar to finish sounding before resetting the Play button
+        if (!bebopStopFlag && sessionId === bebopPlaySessionId) {
+            const tailMs = Math.round((nextBarStart - getNow()) * 1000);
+            if (tailMs > 20) await bebopAbortableSleep(tailMs);
+        }
     } finally {
-        stopBebopPlaybackNow();
+        if (sessionId === bebopPlaySessionId) {
+            stopBebopPlaybackNow();
+        }
     }
 }
 
