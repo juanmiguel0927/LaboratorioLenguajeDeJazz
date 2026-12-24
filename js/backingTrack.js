@@ -36,6 +36,81 @@ let backingLoop = null;
 let backingSynthsReady = false;
 
 let backingPiano, backingBass, backingBassSub, backingKick, backingHiHat, backingRide, backingRim;
+let mobileDrumBuffers = null;
+
+function buildPrebakedDrumBuffers() {
+    if (mobileDrumBuffers) return mobileDrumBuffers;
+    try {
+        const ctx = Tone.context && (Tone.context.rawContext || Tone.context._context || Tone.context);
+        if (!ctx || typeof ctx.createBuffer !== 'function') return null;
+        const sr = ctx.sampleRate || 44100;
+
+        // 1. Silky Acoustic Jazz Ride Brush (26ms high-passed tapered noise — zero pitch beep, zero static!)
+        const rideLen = Math.floor(sr * 0.026);
+        const rideBuf = ctx.createBuffer(1, rideLen, sr);
+        const rideData = rideBuf.getChannelData(0);
+        let prevR = 0;
+        for (let i = 0; i < rideLen; i++) {
+            const t = i / rideLen;
+            const white = Math.random() * 2 - 1;
+            // Simple 1st-order high-pass (diff) removes all muddy low/mid static
+            const hp = white - 0.85 * prevR;
+            prevR = white;
+            const env = Math.min(1, i / (sr * 0.003)) * Math.pow(1 - t, 2.4);
+            rideData[i] = hp * env * 0.16;
+        }
+
+        // 2. Crisp Hi-Hat Foot Chick (20ms bright tapered brush)
+        const hhLen = Math.floor(sr * 0.020);
+        const hhBuf = ctx.createBuffer(1, hhLen, sr);
+        const hhData = hhBuf.getChannelData(0);
+        let prevH = 0;
+        for (let i = 0; i < hhLen; i++) {
+            const t = i / hhLen;
+            const white = Math.random() * 2 - 1;
+            const hp = white - 0.92 * prevH;
+            prevH = white;
+            const env = Math.min(1, i / (sr * 0.002)) * Math.pow(1 - t, 3.0);
+            hhData[i] = hp * env * 0.22;
+        }
+
+        // 3. Warm Feathered Jazz Kick (75ms smooth pitch-drop sine thump, zero clipping)
+        const kickLen = Math.floor(sr * 0.075);
+        const kickBuf = ctx.createBuffer(1, kickLen, sr);
+        const kickData = kickBuf.getChannelData(0);
+        let phase = 0;
+        for (let i = 0; i < kickLen; i++) {
+            const t = i / kickLen;
+            const freq = 105 * Math.pow(0.5, t * 1.4); // 105 Hz -> 40 Hz smooth
+            phase += (2 * Math.PI * freq) / sr;
+            const env = Math.min(1, i / (sr * 0.006)) * Math.pow(1 - t, 2.2);
+            kickData[i] = Math.sin(phase) * env * 0.28;
+        }
+
+        mobileDrumBuffers = { ctx, rideBuf, hhBuf, kickBuf };
+        return mobileDrumBuffers;
+    } catch (_) {
+        return null;
+    }
+}
+
+function playPrebakedBuffer(buf, when, gainVal = 0.5) {
+    if (!buf || !mobileDrumBuffers || !mobileDrumBuffers.ctx) return;
+    try {
+        const ctx = mobileDrumBuffers.ctx;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = Math.max(0.02, Math.min(0.6, gainVal));
+        src.connect(g);
+        const dest = (typeof getMasterOutput === 'function' && getMasterOutput().input)
+            ? getMasterOutput().input
+            : ctx.destination;
+        g.connect(dest);
+        const safeT = Math.max(ctx.currentTime + 0.004, when);
+        src.start(safeT);
+    } catch (_) { /* ignore */ }
+}
 
 function initBackingSynths() {
     if (backingSynthsReady || !isAudioReady) return;
@@ -66,28 +141,11 @@ function initBackingSynths() {
     backingBassSub = null;
 
     if (mobile) {
-        // Ultra-clean, zero-static, non-beepy acoustic brush/kick percussion on mobile
-        // (uses the exact clean low-CPU MembraneSynth rim/brush envelope that sounded crisp in Count-In!)
-        backingKick = new Tone.MembraneSynth({
-            volume: -24,
-            pitchDecay: 0.025,
-            octaves: 1.4,
-            envelope: { attack: 0.008, decay: 0.09, sustain: 0, release: 0.04 }
-        }).connect(dry);
-
-        backingHiHat = new Tone.MembraneSynth({
-            volume: -26,
-            pitchDecay: 0.004,
-            octaves: 0.5,
-            envelope: { attack: 0.002, decay: 0.018, sustain: 0, release: 0.008 }
-        }).connect(bus);
-
-        backingRide = new Tone.MembraneSynth({
-            volume: -29,
-            pitchDecay: 0.003,
-            octaves: 0.4,
-            envelope: { attack: 0.002, decay: 0.022, sustain: 0, release: 0.01 }
-        }).connect(bus);
+        // Pre-bake 3 studio-clean native Web Audio drum buffers (ZERO NoiseSynth static, ZERO C6/G5 beeps!)
+        buildPrebakedDrumBuffers();
+        backingKick = null;
+        backingHiHat = null;
+        backingRide = null;
     } else {
         // Gentle Jazz Kick Drum
         backingKick = new Tone.MembraneSynth({
@@ -215,35 +273,38 @@ function getWalkingBassNote(bar, nextBar, beatIdx) {
 }
 
 function triggerDrumRide(t, vel = 0.7) {
-    if (!backingRide) return;
     try {
-        const safeT = Math.max(Tone.now() + 0.006, t + 0.006);
+        const safeT = Math.max(Tone.now() + 0.005, t + 0.004);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
-            backingRide.triggerAttackRelease('C6', '64n', safeT, vel * 0.42);
-        } else {
+            const bufs = buildPrebakedDrumBuffers();
+            if (bufs) playPrebakedBuffer(bufs.rideBuf, safeT, vel * 0.42);
+        } else if (backingRide) {
             backingRide.triggerAttackRelease('16n', safeT, vel);
         }
     } catch (_) { /* ignore */ }
 }
 
 function triggerDrumHiHat(t, vel = 0.8) {
-    if (!backingHiHat) return;
     try {
-        const safeT = Math.max(Tone.now() + 0.006, t + 0.006);
+        const safeT = Math.max(Tone.now() + 0.005, t + 0.004);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
-            backingHiHat.triggerAttackRelease('G5', '64n', safeT, vel * 0.5);
-        } else {
+            const bufs = buildPrebakedDrumBuffers();
+            if (bufs) playPrebakedBuffer(bufs.hhBuf, safeT, vel * 0.52);
+        } else if (backingHiHat) {
             backingHiHat.triggerAttackRelease('16n', safeT, vel);
         }
     } catch (_) { /* ignore */ }
 }
 
 function triggerDrumKick(t, vel = 0.35) {
-    if (!backingKick) return;
     try {
-        const safeT = Math.max(Tone.now() + 0.005, t + 0.005);
-        const pitch = (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) ? 'E2' : 'C1';
-        backingKick.triggerAttackRelease(pitch, '16n', safeT, vel);
+        const safeT = Math.max(Tone.now() + 0.004, t + 0.003);
+        if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
+            const bufs = buildPrebakedDrumBuffers();
+            if (bufs) playPrebakedBuffer(bufs.kickBuf, safeT, vel * 0.55);
+        } else if (backingKick) {
+            backingKick.triggerAttackRelease('C1', '16n', safeT, vel);
+        }
     } catch (_) { /* ignore */ }
 }
 
@@ -391,12 +452,10 @@ function triggerBackingStep(time) {
             }
         }
     } else if (source !== 'repertoire' && step === 0) {
-        // In Guided Mode Step C (Aproximaciones): automatically practice 4 reps of each (degree × beat) before advancing!
-        Tone.Draw.schedule(() => {
-            if (source === 'guided-approach' && typeof advanceGuidedApproachBarStep === 'function') {
-                advanceGuidedApproachBarStep(melodyAllowedThisBar, time);
-                return;
-            }
+        // Schedule bar audio IMMEDIATELY in lookAhead (150ms BEFORE `time`!) so Beat 1 NEVER fires late or stutters!
+        if (source === 'guided-approach' && typeof advanceGuidedApproachBarStep === 'function') {
+            advanceGuidedApproachBarStep(melodyAllowedThisBar, time);
+        } else {
             if (source === 'guided-chords' && typeof setSharedSingleChordHarmony === 'function') {
                 const tonesActiveNow = document.getElementById('tab-chord-tones')?.classList.contains('active');
                 if (tonesActiveNow && typeof applyVoiceLedComboForChord === 'function') {
@@ -416,13 +475,10 @@ function triggerBackingStep(time) {
             const tonesActive = document.getElementById('tab-chord-tones')?.classList.contains('active');
             const labActive = document.getElementById('tab-lab')?.classList.contains('active');
             if (scalesActive) {
-                // ALWAYS trigger scale bar (Bar 1..N) — plays audio when ON, lights up silently when muted!
                 document.getElementById('play-chord-scale-btn')?.click();
             } else if (tonesActive) {
-                // ALWAYS trigger combination bar (Bar 1..N) — plays audio when ON, lights up silently when muted!
                 document.getElementById('play-chord-tones-btn')?.click();
             } else if (labActive) {
-                // Apply any queued beat change cleanly on the exact bar boundary (zero mid-bar desync!)
                 if (typeof pendingTargetBeat !== 'undefined' && pendingTargetBeat !== null) {
                     selectedTargetBeat = pendingTargetBeat;
                     pendingTargetBeat = null;
@@ -441,7 +497,7 @@ function triggerBackingStep(time) {
                     || document.querySelector('#approach-card-container .target-button');
                 if (btn) btn.click();
             }
-        }, time);
+        }
     }
 
     // --- 1. DEEP WALKING / BOSSA / WALTZ BASS ---
