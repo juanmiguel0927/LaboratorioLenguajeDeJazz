@@ -25,41 +25,75 @@ function getCoherentEarContext() {
         const studiedApproaches = allApproaches.filter(a => studiedApproachIds.has(a.id));
         const currentApproach = allApproaches.find(a => a.id === lesson.approachId) || studiedApproaches[0] || allApproaches[0];
         const distractorGroup = APPROACH_DEFINITIONS[lesson.approachGroup] || allApproaches;
-        const bhNum = Math.min(8, Math.floor(guidedLessonIndex / 3) + 1);
+        const bhTotal = typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12;
+        const bhNum = Math.min(bhTotal, Math.floor((guidedLessonIndex * bhTotal) / 24) + 1);
+
+        // Use active chord from the current lesson's tune if available!
+        let activeRoot = lesson.root;
+        let activeChordType = lesson.chordType;
+        let activeScaleKey = lesson.scales[0] || 'ionian';
+        if (typeof REPERTOIRE_TUNES !== 'undefined' && typeof getUniqueChordsFromTune === 'function' && typeof guidedTuneChordIdx !== 'undefined') {
+            const tune = REPERTOIRE_TUNES.find(t => t.id === lesson.tuneId);
+            const tChords = getUniqueChordsFromTune(tune);
+            const activeCh = tChords[guidedTuneChordIdx];
+            if (activeCh) {
+                activeRoot = activeCh.root;
+                activeChordType = activeCh.chordType;
+                activeScaleKey = activeCh.scaleType || activeScaleKey;
+            }
+        }
+
+        // Deduplicate studied combos while preserving order
+        const uniqueCombos = [];
+        const seenCombo = new Set();
+        studiedCombos.forEach(c => {
+            const key = `${c[0]}-${c[1]}`;
+            if (!seenCombo.has(key)) {
+                seenCombo.add(key);
+                uniqueCombos.push(c);
+            }
+        });
 
         return {
             isGuided: true,
             lessonNum: lesson.num,
             lessonTitle: lesson.title,
-            root: lesson.root,
-            chordType: lesson.chordType,
-            scaleKey: lesson.scales[0] || 'ionian',
+            root: activeRoot,
+            chordType: activeChordType,
+            scaleKey: activeScaleKey,
+            currentScales: lesson.scales || [activeScaleKey],
+            currentCombos: lesson.combos || [],
             approachGroup: lesson.approachGroup,
             currentApproach,
             studiedApproaches: studiedApproaches.length ? studiedApproaches : [currentApproach],
-            distractorApproaches: studiedApproaches.length >= 4 ? studiedApproaches : distractorGroup,
+            distractorApproaches: studiedApproaches.length >= 2 ? studiedApproaches : distractorGroup,
             studiedScaleKeys: Array.from(studiedScaleKeys),
-            studiedCombos: studiedCombos.length ? studiedCombos : lesson.combos,
-            bebopLevel: bhNum
+            studiedCombos: uniqueCombos.length ? uniqueCombos : lesson.combos,
+            bebopLevel: bhNum,
+            bebopTotal: bhTotal
         };
     }
 
     const harmony = typeof getActiveHarmonyContext === 'function'
         ? getActiveHarmonyContext()
         : { root: 'C', chordKey: 'maj7', scaleKey: 'ionian' };
+    const bhTotalFree = typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12;
 
     return {
         isGuided: false,
         root: harmony.root,
         chordType: harmony.chordKey,
         scaleKey: harmony.scaleKey,
+        currentScales: [harmony.scaleKey],
+        currentCombos: [],
         approachGroup: 'Todos los contenidos',
         currentApproach: null,
         studiedApproaches: allApproaches,
         distractorApproaches: allApproaches,
         studiedScaleKeys: Object.keys(SCALE_FORMULAS),
         studiedCombos: COMBINATION_TIERS.flatMap(t => t.pairs),
-        bebopLevel: 8
+        bebopLevel: bhTotalFree,
+        bebopTotal: bhTotalFree
     };
 }
 
@@ -162,16 +196,39 @@ function buildEarQuestion(ctx) {
         : earTrainerCategory;
 
     if (chosenKind === 'scales') {
-        const poolKeys = ctx.studiedScaleKeys.length >= 2 ? ctx.studiedScaleKeys : ['ionian', 'dorian', 'mixolydian', 'altered'];
-        const correctKey = poolKeys[Math.floor(Math.random() * poolKeys.length)];
-        const allKeys = Object.keys(SCALE_FORMULAS);
-        const wrongs = [];
-        let guard = 0;
-        while (wrongs.length < 3 && guard < 100) {
-            guard++;
-            const k = (poolKeys.length >= 4 ? poolKeys : allKeys)[Math.floor(Math.random() * (poolKeys.length >= 4 ? poolKeys.length : allKeys.length))];
-            if (k !== correctKey && !wrongs.includes(k)) wrongs.push(k);
+        const poolKeys = ctx.studiedScaleKeys.length ? ctx.studiedScaleKeys : [ctx.scaleKey];
+        // Lesson 1 (only 1 scale studied so far): quiz Ascending (1→7) vs Descending (7→1) of that exact scale!
+        if (ctx.isGuided && poolKeys.length === 1) {
+            const scKey = poolKeys[0];
+            const ascEx = CHORD_SCALE_EXERCISES.find(e => e.id === '1-7') || CHORD_SCALE_EXERCISES[0];
+            const descEx = CHORD_SCALE_EXERCISES.find(e => e.id === '7-1') || CHORD_SCALE_EXERCISES[1];
+            const isAsc = Math.random() < 0.5;
+            const chosenEx = isAsc ? ascEx : descEx;
+            const exData = buildChordScaleExercise(ctx.root, scKey, chosenEx, ctx.chordType);
+            const scName = SCALE_FORMULAS[scKey]?.name || scKey;
+            const opts = [
+                { id: `${scKey}-asc`, name: `🎼 ${scName} (Asc. 1→7)` },
+                { id: `${scKey}-desc`, name: `🎼 ${scName} (Desc. 7→1)` }
+            ].sort(() => Math.random() - 0.5);
+            return {
+                kind: 'scales',
+                root: ctx.root,
+                chordType: ctx.chordType,
+                scaleKey: scKey,
+                notes: exData.notes,
+                durations: exData.durations,
+                degreeLabels: exData.degreeLabels,
+                correctAnswer: isAsc ? { id: `${scKey}-asc`, name: `🎼 ${scName} (Asc. 1→7)` } : { id: `${scKey}-desc`, name: `🎼 ${scName} (Desc. 7→1)` },
+                options: opts
+            };
         }
+
+        // Progressive cumulative pool (L2..L24): 55% current lesson's scale, 45% previously studied scales!
+        const curScales = (ctx.currentScales || []).filter(k => poolKeys.includes(k));
+        const correctKey = (ctx.isGuided && curScales.length && Math.random() < 0.55)
+            ? curScales[Math.floor(Math.random() * curScales.length)]
+            : poolKeys[Math.floor(Math.random() * poolKeys.length)];
+        const wrongs = poolKeys.filter(k => k !== correctKey).sort(() => Math.random() - 0.5).slice(0, 3);
         const ex = CHORD_SCALE_EXERCISES[0]; // 1->7
         const exData = buildChordScaleExercise(ctx.root, correctKey, ex, ctx.chordType);
         return {
@@ -191,19 +248,17 @@ function buildEarQuestion(ctx) {
 
     if (chosenKind === 'combos') {
         const iMap = getChordIntervalMap(ctx.chordType, ctx.scaleKey);
-        const pool = ctx.studiedCombos.length >= 2 ? ctx.studiedCombos : [[3, 7], [7, 3], [5, 9], [3, 13]];
-        const correctPair = pool[Math.floor(Math.random() * pool.length)];
-        const allPairs = COMBINATION_TIERS.flatMap(t => t.pairs);
-        const wrongs = [];
-        let guard = 0;
-        while (wrongs.length < 3 && guard < 100) {
-            guard++;
-            const cand = (pool.length >= 4 ? pool : allPairs)[Math.floor(Math.random() * (pool.length >= 4 ? pool.length : allPairs.length))];
-            const id = `${cand[0]}-${cand[1]}`;
-            if (id !== `${correctPair[0]}-${correctPair[1]}` && !wrongs.some(w => `${w[0]}-${w[1]}` === id)) {
-                wrongs.push(cand);
-            }
-        }
+        const pool = ctx.studiedCombos.length ? ctx.studiedCombos : [[3, 7], [7, 3]];
+        const curCombos = (ctx.currentCombos || []).length ? ctx.currentCombos : pool;
+        const correctPair = (ctx.isGuided && Math.random() < 0.55)
+            ? curCombos[Math.floor(Math.random() * curCombos.length)]
+            : pool[Math.floor(Math.random() * pool.length)];
+        const correctId = `${correctPair[0]}-${correctPair[1]}`;
+        // Strictly use ONLY studied combos as distractors (never leak unstudied combinations!)
+        const wrongs = pool
+            .filter(p => `${p[0]}-${p[1]}` !== correctId)
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3);
         const allSeven = getTargetEntries(ctx.root, ctx.chordType, ctx.scaleKey, [], true);
         const degMap = {};
         CHORD_TONE_DEGREES.forEach((d, idx) => { if (allSeven[idx]) degMap[d] = allSeven[idx]; });
@@ -218,7 +273,7 @@ function buildEarQuestion(ctx) {
             notes: [eA.note, eB.note],
             durations: ['2n', '2n'],
             degreeLabels: [iMap[correctPair[0]] || String(correctPair[0]), iMap[correctPair[1]] || String(correctPair[1])],
-            correctAnswer: { id: `${correctPair[0]}-${correctPair[1]}`, name: fmtPair(correctPair) },
+            correctAnswer: { id: correctId, name: fmtPair(correctPair) },
             options: [correctPair, ...wrongs]
                 .map(p => ({ id: `${p[0]}-${p[1]}`, name: fmtPair(p) }))
                 .sort(() => Math.random() - 0.5)
@@ -226,21 +281,44 @@ function buildEarQuestion(ctx) {
     }
 
     if (chosenKind === 'bebop' && typeof buildBarryExtraNotesLine === 'function') {
-        const bebopCatalog = [
-            { id: 'extras', name: '🎺 Bebop: Notas de Paso (+)', build: () => {
+        const sType = ctx.chordType === '7' ? 'dominant' : ((ctx.chordType === 'm7' || ctx.chordType === 'm7b5') ? 'minor' : 'major');
+        const barMock = { root: ctx.root, chordType: '7', scaleType: 'mixolydian' };
+        const fullBebopCatalog = [
+            { minLevel: 1, id: 'extras', name: '🎺 Bebop: Notas de Paso (1+)', build: () => {
                 const l = buildBarryExtraNotesLine(ctx.root, 'dominant', 1, 0);
                 return l.notes.slice(0, 8).map((cn, i) => ({ type: 'note', concertNote: cn, duration: '8n', slots: 1, startSlot: i, isTarget: l.extraFlags[i], degreeLabel: l.labels[i] }));
             }},
-            { id: 'triplets', name: '🎺 Bebop: Tresillo + Escala', build: () => buildBarryFormulaEvents(ctx.root, 3, 1, '7', 'ear') },
-            { id: 'pivot', name: '🎺 Bebop: Pivoting (Salto 8.ª)', build: () => buildBarryFormulaEvents(ctx.root, 5, 1, '7', 'ear') },
-            { id: 'dim3', name: '🎺 Bebop: Imp. Menor + °7 en 3.ª', build: () => {
+            { minLevel: 1, id: 'scale7', name: '🎺 Bebop: Ascenso 1→♭7', build: () => buildBarryScaleToSeventhBar(ctx.root, '7', 'mixolydian', 4) },
+            { minLevel: 2, id: 'extras3', name: '🎺 Bebop: Notas Paso desde 3.ª', build: () => {
+                const l = buildBarryExtraNotesLine(ctx.root, 'dominant', 3, 0);
+                return l.notes.slice(0, 8).map((cn, i) => ({ type: 'note', concertNote: cn, duration: '8n', slots: 1, startSlot: i, isTarget: l.extraFlags[i], degreeLabel: l.labels[i] }));
+            }},
+            { minLevel: 3, id: 'diatonic', name: '🎺 Bebop: Rutina Diatónica (Tresillo)', build: () => (typeof buildBebopDiatonicBarEvents === 'function' ? buildBebopDiatonicBarEvents(barMock, 1, 'ear_d').events : buildBarryFormulaEvents(ctx.root, 3, 1, '7', 'ear')) },
+            { minLevel: 4, id: 'sixdim', name: '🎺 Bebop: Escala 6.ª + °7', build: () => {
+                const def = BARRY_FOUR_SCALES.dom7dim;
+                const rM = getMidiFromNoteName(`${ctx.root}4`);
+                return def.intervals.map((semi, i) => ({ type: 'note', concertNote: bebopSpell(rM + semi, ctx.root, 'dominant'), duration: '8n', slots: 1, startSlot: i, isTarget: def.chordIdx.includes(i), degreeLabel: def.degrees[i] }));
+            }},
+            { minLevel: 5, id: 'triplets', name: '🎺 Bebop: Tresillo + Escala', build: () => buildBarryFormulaEvents(ctx.root, 3, 1, '7', 'ear') },
+            { minLevel: 6, id: 'pivot', name: '🎺 Bebop: Pivoting (Salto 8.ª)', build: () => buildBarryFormulaEvents(ctx.root, 5, 1, '7', 'ear') },
+            { minLevel: 7, id: 'dim3', name: '🎺 Bebop: Imp. Menor + °7 en 3.ª', build: () => {
                 const rM = getMidiFromNoteName(`${ctx.root}4`);
                 return [7, 10, 14, 17, 13, 10, 7, 4].map((s, i) => ({ type: 'note', concertNote: bebopSpell(rM + s, ctx.root, 'dominant'), duration: '8n', slots: 1, startSlot: i, isTarget: i === 0 || i === 4 || i === 7, degreeLabel: '' }));
             }},
-            { id: 'phrase5', name: '🎺 Bebop: Frase de Salto (5)', build: () => buildBarryTroublePhraseEvents(ctx.root, '5').events }
+            { minLevel: 8, id: 'endings', name: '🎺 Bebop: Final de Frase (3&)', build: () => (typeof buildBebopEndingBarEvents === 'function' ? buildBebopEndingBarEvents(barMock, 1).events : buildBarryTroublePhraseEvents(ctx.root, '2').events) },
+            { minLevel: 9, id: 'phrase5', name: '🎺 Bebop: Frase de Salto (5)', build: () => buildBarryTroublePhraseEvents(ctx.root, '5').events },
+            { minLevel: 10, id: 'extension', name: '🎺 Bebop: Deflexión / Encierro', build: () => (typeof buildBebopExtensionBarEvents === 'function' ? buildBebopExtensionBarEvents(barMock, 0).events : buildBarryFormulaEvents(ctx.root, 4, 1, '7', 'ear')) },
+            { minLevel: 11, id: 'sym_dim', name: '🎺 Bebop: Enlace Disminuida ST', build: () => (typeof buildBebopPerpetualSymBarEvents === 'function' ? buildBebopPerpetualSymBarEvents(barMock, 0).events : buildBarryFormulaEvents(ctx.root, 3, 1, '7', 'ear')) },
+            { minLevel: 11, id: 'sym_wt', name: '🎺 Bebop: Enlace Tonos Enteros', build: () => (typeof buildBebopPerpetualSymBarEvents === 'function' ? buildBebopPerpetualSymBarEvents(barMock, 1).events : buildBarryFormulaEvents(ctx.root, 3, 1, '7', 'ear')) }
         ];
-        const correct = bebopCatalog[Math.floor(Math.random() * bebopCatalog.length)];
-        const wrongs = bebopCatalog.filter(x => x.id !== correct.id).sort(() => Math.random() - 0.5).slice(0, 3);
+
+        // STRICTLY cumulative: ONLY evaluate Bebop resources unlocked up to ctx.bebopLevel!
+        const unlockedBebop = fullBebopCatalog.filter(x => x.minLevel <= ctx.bebopLevel);
+        const newestBebop = unlockedBebop.filter(x => x.minLevel === ctx.bebopLevel);
+        const correct = (ctx.isGuided && newestBebop.length && Math.random() < 0.55)
+            ? newestBebop[Math.floor(Math.random() * newestBebop.length)]
+            : unlockedBebop[Math.floor(Math.random() * unlockedBebop.length)];
+        const wrongs = unlockedBebop.filter(x => x.id !== correct.id).sort(() => Math.random() - 0.5).slice(0, 3);
         const evs = correct.build();
         const leadBars = typeof packEventsIntoExact44Bars === 'function'
             ? packEventsIntoExact44Bars(evs, ctx.root, '7', '7', 'mixolydian', '')
@@ -306,7 +384,7 @@ function startEarTrainerGame() {
         const chSym = CHORD_FORMULAS[ctx.chordType]?.symbol || '';
         const chLbl = formatChordName(ctx.root, chSym, noteNamingMode);
         contextBanner.textContent = ctx.isGuided
-            ? `🎯 Lección ${ctx.lessonNum} (${chLbl}): Escalas + Combinaciones + Aproximaciones + Bebop`
+            ? `🎯 Lección ${ctx.lessonNum} (${chLbl}) · Acumulado: ${ctx.studiedScaleKeys.length} Esc. · ${ctx.studiedCombos.length} Comb. · ${ctx.studiedApproaches.length} Aprox. · Bebop Nv. ${ctx.bebopLevel}/${ctx.bebopTotal}`
             : `🎯 Contexto actual (${chLbl}): Escalas, Combinaciones, Aproximaciones y Bebop`;
     }
 
