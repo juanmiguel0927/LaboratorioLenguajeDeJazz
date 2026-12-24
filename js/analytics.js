@@ -88,16 +88,17 @@ function getAnalyticsMetrics() {
         ? Math.round((gamificationState.earCorrect / gamificationState.earTotal) * 100)
         : 0;
 
+    const bebopTotal = (typeof BEBOP_LESSONS !== 'undefined' && BEBOP_LESSONS.length) ? BEBOP_LESSONS.length : 12;
     const pillars = [
         { key: 'scales', label: 'Escalas', current: cov.scales, total: 28, pct: Math.round((cov.scales / 28) * 100), color: '#0284C7' },
         { key: 'combos', label: 'Combinaciones', current: cov.combos, total: 42, pct: Math.round((cov.combos / 42) * 100), color: '#8B5CF6' },
         { key: 'approaches', label: 'Aproximaciones', current: cov.approaches, total: 23, pct: Math.round((cov.approaches / 23) * 100), color: '#D97706' },
-        { key: 'bebop', label: 'Metodología Bebop', current: cov.bebop || 0, total: 10, pct: Math.round(((cov.bebop || 0) / 10) * 100), color: '#EA580C' },
+        { key: 'bebop', label: 'Metodología Bebop', current: cov.bebop || 0, total: bebopTotal, pct: Math.round(((cov.bebop || 0) / bebopTotal) * 100), color: '#EA580C' },
         { key: 'ear', label: 'Oído', current: gamificationState.earCorrect, total: Math.max(1, gamificationState.earTotal), pct: earAcc, color: '#10B981', customText: `${earAcc}% (${gamificationState.earCorrect}/${gamificationState.earTotal})` },
         { key: 'tunes', label: 'Repertorio', current: cov.tunes, total: 24, pct: Math.round((cov.tunes / 24) * 100), color: '#EC4899' }
     ];
 
-    const globalPct = Math.round(((cov.lessons + (cov.bebop || 0)) / 34) * 100);
+    const globalPct = Math.round(((cov.lessons + (cov.bebop || 0)) / (24 + bebopTotal)) * 100);
     return { cov, earAcc, pillars, globalPct };
 }
 
@@ -110,11 +111,11 @@ function buildDynamicDofaMatrix(metrics) {
 
     const fortalezas = [];
     if (cov.lessons > 0) fortalezas.push(`Avance activo en el plan guiado (${cov.lessons}/24 lecciones completadas).`);
-    if (bebopDone >= 3) fortalezas.push(`Dominio progresivo del lenguaje Bebop (${bebopDone}/10 lecciones).`);
+    if (bebopDone >= 3) fortalezas.push(`Dominio progresivo del lenguaje Bebop (${bebopDone}/12 lecciones).`);
     if (strongest.pct >= 20) fortalezas.push(`Tu pilar más sólido actualmente es ${strongest.label} (${strongest.pct}%).`);
     if (earAcc >= 70 && gamificationState.earTotal >= 3) fortalezas.push(`Excelente precisión auditiva (${earAcc}% de aciertos).`);
     if (gamificationState.streakDays >= 2) fortalezas.push(`Constancia demostrada con una racha de ${gamificationState.streakDays} días.`);
-    if (!fortalezas.length) fortalezas.push('Tienes acceso estructurado a las 28 escalas, 42 combinaciones, 23 aproximaciones, 10 lecciones Bebop y 100 estándares.');
+    if (!fortalezas.length) fortalezas.push('Tienes acceso estructurado a las 28 escalas, 42 combinaciones, 23 aproximaciones, 12 lecciones Bebop y 100 estándares.');
 
     const debilidades = [];
     if (weakest.pct < 50) debilidades.push(`${weakest.label} es el área con menor avance actual (${weakest.pct}%).`);
@@ -124,7 +125,7 @@ function buildDynamicDofaMatrix(metrics) {
     if (cov.tunes === 0) debilidades.push('Todavía no has completado la aplicación práctica sobre estándares del Repertorio.');
 
     const oportunidades = [];
-    if (bebopDone < 10) oportunidades.push(`Continuar el método Bebop (Lección ${bebopDone + 1}/10) para dominar notas extras, rutina diatónica I–VII, finales V7→I, tresillos, importante menor y frases 5–4–3–2.`);
+    if (bebopDone < 12) oportunidades.push(`Continuar el método Bebop (Lección ${bebopDone + 1}/12) para dominar notas extras, rutina diatónica, finales V7→I, deflexión/encierros, movimiento perpetuo y enlaces simétricos.`);
     if (cov.lessons < 6) oportunidades.push('Completar el Nivel 1 (Sistema Mayor) para dominar Dórico, Jónico, Mixolidio y Lidio.');
     else if (cov.lessons < 12) oportunidades.push('Avanzar al Nivel 2 (Menor Armónica y lenguaje Bebop en 3 notas).');
     else if (cov.lessons < 18) oportunidades.push('Explorar el Nivel 3 (Menor Melódica y encierros de 4 notas).');
@@ -181,7 +182,7 @@ function getUnlockedBadges(metrics) {
         { icon: '🎼', name: 'Primer Paso', desc: '1 lección', unlocked: cov.lessons >= 1 },
         { icon: '🎹', name: 'Sistema Mayor', desc: 'Nivel 1 (6)', unlocked: cov.lessons >= 6 },
         { icon: '🎷', name: 'Bebop Explorer', desc: 'Nivel 2 (12)', unlocked: cov.lessons >= 12 },
-        { icon: '🎺', name: 'Maestro Bebop', desc: '10/10 Bebop', unlocked: (cov.bebop || 0) >= 10 },
+        { icon: '🎺', name: 'Maestro Bebop', desc: '12/12 Bebop', unlocked: (cov.bebop || 0) >= 12 },
         { icon: '🌙', name: 'Voz Moderna', desc: 'Nivel 3 (18)', unlocked: cov.lessons >= 18 },
         { icon: '👂', name: 'Oído de Jazz', desc: '5+ aciertos', unlocked: gamificationState.earCorrect >= 5 && earAcc >= 60 },
         { icon: '🏆', name: 'Maestro Total', desc: '24/24 lecc.', unlocked: cov.lessons >= 24 }

@@ -1160,6 +1160,14 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                 const endCell = buildBebopEndingBarEvents(bar, barIdx);
                 rawEvs = endCell.events;
                 tag = endCell.tag;
+            } else if (tech === 'extension' && typeof buildBebopExtensionBarEvents === 'function') {
+                const extCell = buildBebopExtensionBarEvents(bar, barIdx);
+                rawEvs = extCell.events;
+                tag = extCell.tag;
+            } else if (tech === 'perpetual' && typeof buildBebopPerpetualSymBarEvents === 'function') {
+                const perpCell = buildBebopPerpetualSymBarEvents(bar, barIdx);
+                rawEvs = perpCell.events;
+                tag = perpCell.tag;
             } else if (tech === 'sixdim' && typeof BARRY_FOUR_SCALES !== 'undefined' && typeof bebopSpell === 'function') {
                 const fk = (bar.chordType === 'm7' || bar.chordType === 'm7b5') ? 'min6dim' : (bar.chordType === '7' ? 'dom7dim' : 'maj6dim');
                 const def = BARRY_FOUR_SCALES[fk];

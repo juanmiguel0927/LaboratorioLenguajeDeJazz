@@ -248,8 +248,10 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
         if (bhNum >= 6) bebopTechPool.push('impMin');
         if (bhNum >= 8) bebopTechPool.push('endings');
         if (bhNum >= 9) bebopTechPool.push('tritone', 'phrases');
+        if (bhNum >= 10) bebopTechPool.push('extension');
+        if (bhNum >= 11) bebopTechPool.push('perpetual');
     } else {
-        bebopTechPool = ['extras', 'diatonic', 'sixdim', 'triplets', 'impMin', 'endings', 'tritone', 'phrases'];
+        bebopTechPool = ['extras', 'diatonic', 'sixdim', 'triplets', 'impMin', 'endings', 'tritone', 'phrases', 'extension', 'perpetual'];
     }
     const phraseBebopTechs = Array.from({ length: numPhrases }, () => pick(bebopTechPool));
     const phraseTypes = ['scales', 'chord-tones', 'approaches', 'bebop'];
@@ -271,7 +273,9 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
                 impMin: 'Imp.Men+°7',
                 endings: 'Finales V7→I',
                 tritone: 'Tritono',
-                phrases: 'Frase 5-2'
+                phrases: 'Frase 5-2',
+                extension: 'Defl./Encierro',
+                perpetual: 'Perpetuo/Sim.'
             };
             return {
                 resourceType: 'bebop',

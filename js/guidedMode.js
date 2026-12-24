@@ -334,7 +334,8 @@ function resetGuidedLesson(skipConfirm = false) {
     guidedApproachRepCount = 0;
     guidedCustomBpm = null;
 
-    const bhIdx = Math.min(9, Math.floor((guidedLessonIndex * 10) / 24));
+    const bhTotal = typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12;
+    const bhIdx = Math.min(bhTotal - 1, Math.floor((guidedLessonIndex * bhTotal) / 24));
     if (typeof BEBOP_LESSONS !== 'undefined' && BEBOP_LESSONS[bhIdx] && typeof bebopDrillChecks !== 'undefined') {
         delete bebopDrillChecks[BEBOP_LESSONS[bhIdx].id];
     }
@@ -357,10 +358,11 @@ function resetGuidedLevel(skipConfirm = false) {
     stopAllGuidedPlayback();
 
     const bebopSet = new Set();
+    const bhTotal = typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12;
     lvlObj.lessons.forEach(idx => {
         const l = GUIDED_CURRICULUM[idx];
         if (l) delete guidedCompletedLessons[l.id];
-        bebopSet.add(Math.min(9, Math.floor((idx * 10) / 24)));
+        bebopSet.add(Math.min(bhTotal - 1, Math.floor((idx * bhTotal) / 24)));
     });
     saveGuidedProgress();
 
@@ -397,7 +399,7 @@ function resetGuidedLevel(skipConfirm = false) {
  */
 function resetAllStudyProgress(skipConfirm = false) {
     if (!skipConfirm && typeof confirm === 'function') {
-        if (!confirm('¿Reiniciar TODO el progreso (24 lecciones, 10 lecciones Bebop, planes de repertorio, XP y estadísticas)?')) return false;
+        if (!confirm('¿Reiniciar TODO el progreso (24 lecciones, 12 lecciones Bebop, planes de repertorio, XP y estadísticas)?')) return false;
     }
     stopAllGuidedPlayback();
     stopGuidedTimer();
@@ -889,9 +891,10 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
             tBtns[guidedApproachTargetIdx].classList.add('active-target');
         }
     } else if (guidedMicroStep === 3) {
-        // D: Metodología Bebop (10 lecciones) aplicada a CADA acorde del tema (exactamente lo que se aplicará en F!)
+        // D: Metodología Bebop (12 lecciones -> exactamente 2 lecciones guiadas por concepto Bebop!)
         if (typeof bebopLessonIdx !== 'undefined') {
-            bebopLessonIdx = Math.min(9, Math.floor((guidedLessonIndex * 10) / 24));
+            const bhTotal = typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12;
+            bebopLessonIdx = Math.min(bhTotal - 1, Math.floor((guidedLessonIndex * bhTotal) / 24));
             if (bebopSubStage === 2) bebopSubStage = 0;
             bebopRoot = activeTuneChord.root;
             bebopScaleType = activeTuneChord.chordType === '7'
@@ -941,7 +944,7 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
             approachIds: Array.from(cumApproaches),
             allowedBeats: apprProgF.beats,
             allowedTargetIndices: apprProgF.targetIndices,
-            bebopLessonNum: Math.min(10, Math.floor((guidedLessonIndex * 10) / 24) + 1),
+            bebopLessonNum: Math.min(12, Math.floor((guidedLessonIndex * 12) / 24) + 1),
             allowTensions: tCfg.allowTensions,
             allowedTensionDegrees: tCfg.allowedDegrees,
             offBeat: lesson.offBeat,
@@ -1166,7 +1169,7 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
                     <span>🎼 Escalas: <strong class="theme-heading">${stats.scales}/28</strong></span>
                     <span>🎯 Comb.: <strong class="theme-heading">${stats.combos}/42</strong></span>
                     <span>⚡ Aprox.: <strong class="theme-heading">${stats.approaches}/23</strong></span>
-                    <span>🎺 Bebop: <strong class="theme-heading">${stats.bebop || 0}/10</strong></span>
+                    <span>🎺 Bebop: <strong class="theme-heading">${stats.bebop || 0}/${typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12}</strong></span>
                     <span>🎷 Temas: <strong class="theme-heading">${stats.tunes}/24</strong></span>
                 </div>
                 <span class="font-bold theme-heading">${stats.lessons}/${GUIDED_CURRICULUM.length} lecciones</span>

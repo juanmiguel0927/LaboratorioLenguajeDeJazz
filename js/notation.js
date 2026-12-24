@@ -52,7 +52,7 @@ function toVexFlowKey(noteName) {
 }
 
 function toVexFlowDuration(duration, isRest) {
-    const map = { '2n': 'h', '4n': 'q', '8n': '8', '16n': '16' };
+    const map = { '1n': 'w', '2n.': 'hd', '2n': 'h', '4n.': 'qd', '4n': 'q', '8n': '8', '16n': '16' };
     const base = map[duration] || '8';
     return isRest ? `${base}r` : base;
 }
@@ -1303,10 +1303,28 @@ function renderLeadSheetSVG(container, options) {
                     }, `${item.barIndex + 1}`);
                 }
 
-                // Emerald Voice-Leading / Guide-Tone Connector Arc between consecutive bars (1-2 semitone resolution!)
+                // Musical Tie Arc (ligado de prolongación) across barline (tieToNext -> tieFromPrev)
                 const firstNoteMeta = noteMeta.find(m => m.ev.type === 'note' && m.ev.note);
                 const lastNoteMeta = [...noteMeta].reverse().find(m => m.ev.type === 'note' && m.ev.note);
-                if (prevBarLastNoteInfo && firstNoteMeta) {
+                const isCrossBarTie = !!(prevBarLastNoteInfo && prevBarLastNoteInfo.tieToNext && firstNoteMeta && firstNoteMeta.ev.tieFromPrev);
+
+                if (isCrossBarTie) {
+                    const x1 = prevBarLastNoteInfo.x + 7;
+                    const x2 = firstNoteMeta.vfNote.getAbsoluteX() + 1;
+                    const ys2 = typeof firstNoteMeta.vfNote.getYs === 'function' ? firstNoteMeta.vfNote.getYs() : null;
+                    const y1 = (prevBarLastNoteInfo.y !== undefined ? prevBarLastNoteInfo.y : 108) + 8;
+                    const y2 = (ys2 && ys2[0] !== undefined ? ys2[0] : (y1 - 8)) + 8;
+                    const midX = (x1 + x2) / 2;
+                    const ctrlY = Math.max(y1, y2) + 12;
+                    appendSvgEl(svgEl, 'path', {
+                        d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${midX.toFixed(1)} ${ctrlY.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+                        fill: 'none',
+                        stroke: colors.target,
+                        'stroke-width': '2.2',
+                        'stroke-linecap': 'round'
+                    });
+                } else if (prevBarLastNoteInfo && firstNoteMeta) {
+                    // Emerald Voice-Leading / Guide-Tone Connector Arc between consecutive bars (1-2 semitone resolution!)
                     const m1 = getMidiFromNoteName(prevBarLastNoteInfo.note);
                     const m2 = getMidiFromNoteName(firstNoteMeta.ev.note);
                     const semiDiff = Math.abs(m1 - m2);
@@ -1330,8 +1348,14 @@ function renderLeadSheetSVG(container, options) {
                         });
                     }
                 }
+                const lastYs = (lastNoteMeta && typeof lastNoteMeta.vfNote.getYs === 'function') ? lastNoteMeta.vfNote.getYs() : null;
                 prevBarLastNoteInfo = lastNoteMeta
-                    ? { note: lastNoteMeta.ev.note, x: lastNoteMeta.vfNote.getAbsoluteX() + 4 }
+                    ? {
+                        note: lastNoteMeta.ev.note,
+                        x: lastNoteMeta.vfNote.getAbsoluteX() + 4,
+                        y: (lastYs && lastYs[0] !== undefined) ? lastYs[0] : 108,
+                        tieToNext: !!lastNoteMeta.ev.tieToNext
+                    }
                     : null;
 
                 // Real-time beat playhead line ALWAYS visible on the active bar (unless user toggled Cursor OFF)
