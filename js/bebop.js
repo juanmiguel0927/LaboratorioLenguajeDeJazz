@@ -1034,7 +1034,7 @@ function buildIdiomaticJazzMotif(bar, prevEndMidi, variantSeed = 0) {
     const i5 = ch.intervals[2] || 7;
     const i7 = ch.intervals[3] || 10;
 
-    const patternIdx = Math.abs(variantSeed) % 4;
+    const patternIdx = Math.abs(variantSeed) % 6;
     if (patternIdx === 0) {
         // Ascending arpeggio 3-5-7-9 -> chromatic enclosure -> 5th (classic Parker/Bud Powell cell!)
         const semis = [i3, i5, i7, 14, 13, 12, i7, i5];
@@ -1048,7 +1048,7 @@ function buildIdiomaticJazzMotif(bar, prevEndMidi, variantSeed = 0) {
         };
     }
     if (patternIdx === 1) {
-        // Enclosure around 3rd (CA-CB-3) -> arpeggio up to 9th -> step down to 7th
+        // Enclosure around 3rd (SA-CB-3) -> arpeggio up to 9th -> step down to 7th
         const semis = [i3 + 2, i3 - 1, i3, i5, i7, 14, 12, i7];
         const lbls = ['SA', 'CB', '3', '5', '7', '9', '8', '7'];
         return {
@@ -1074,16 +1074,368 @@ function buildIdiomaticJazzMotif(bar, prevEndMidi, variantSeed = 0) {
             ]
         };
     }
-    // Descending chord-tone pivot + enclosure into 3rd
-    const semis = [i7, i5, i3, i3 - 1, i3 + 1, i3, 2, 0];
-    const lbls = ['7', '5', '3', 'CB', 'CA', '3', '9', '1'];
+    if (patternIdx === 3) {
+        // Descending chord-tone pivot + enclosure into 3rd
+        const semis = [i7, i5, i3, i3 - 1, i3 + 1, i3, 2, 0];
+        const lbls = ['7', '5', '3', 'CB', 'CA', '3', '9', '1'];
+        return {
+            tag: 'Guía+Giro',
+            events: semis.map((s, i) => ({
+                type: 'note', concertNote: sp(s, i === 3 ? '#' : (i === 4 ? 'b' : null)), duration: '8n', slots: 1, startSlot: i,
+                isTarget: i === 0 || i === 5, degreeLabel: lbls[i]
+            }))
+        };
+    }
+    if (patternIdx === 4) {
+        // Omnibook Parker cell: 3-5-7-b9 (on dom7) / 3-5-7-9 (on maj/min) arch -> descending chord tones
+        const topSemi = bar.chordType === '7' ? 13 : 14;
+        const topLbl = bar.chordType === '7' ? '♭9' : '9';
+        const semis = [i3, i5, i7, topSemi, 12, i7, i5, i3];
+        const lbls = ['3', '5', '7', topLbl, '1', '7', '5', '3'];
+        return {
+            tag: bar.chordType === '7' ? 'Arco °7→3' : 'Arco 3–9–3',
+            events: semis.map((s, i) => ({
+                type: 'note', concertNote: sp(s, (bar.chordType === '7' && i === 3) ? 'b' : null),
+                duration: '8n', slots: 1, startSlot: i,
+                isTarget: i === 0 || i === 3 || i === 7, degreeLabel: lbls[i]
+            }))
+        };
+    }
+    // Omnibook Parker cell: 1-3-5-7 ascending arpeggio -> chromatic passing tone -> 5-3
+    const semis = [0, i3, i5, i7, i7 - 1, i5, i3 + 1, i3];
+    const lbls = ['1', '3', '5', '7', '+', '5', 'CA', '3'];
     return {
-        tag: 'Guía+Giro',
+        tag: 'Arp+Crom.',
         events: semis.map((s, i) => ({
-            type: 'note', concertNote: sp(s, i === 3 ? '#' : (i === 4 ? 'b' : null)), duration: '8n', slots: 1, startSlot: i,
-            isTarget: i === 0 || i === 5, degreeLabel: lbls[i]
+            type: 'note', concertNote: sp(s, (i === 4 || i === 6) ? 'b' : null),
+            duration: '8n', slots: 1, startSlot: i,
+            isTarget: i === 0 || i === 3 || i === 7, degreeLabel: lbls[i]
         }))
     };
+}
+
+/**
+ * Shifts a concert note string (e.g. 'F#4', 'Bb5') by octaves (±12, ±24)
+ * while strictly preserving its original enharmonic spelling!
+ */
+function shiftConcertNoteOctave(noteStr, semitoneShift) {
+    if (!noteStr || !semitoneShift) return noteStr;
+    const m = String(noteStr).match(/^([A-G][#b]?)(-?\d+)$/);
+    if (!m) return noteStr;
+    const octDelta = Math.round(semitoneShift / 12);
+    return `${m[1]}${parseInt(m[2], 10) + octDelta}`;
+}
+
+/**
+ * Checks whether a bar's events represent a clean 8-eighth-note-slot 4/4 grid (no 16th notes).
+ */
+function isExact8SlotGrid(events) {
+    if (!Array.isArray(events) || !events.length) return false;
+    if (events.some(e => e.duration === '16n')) return false;
+    const total = events.reduce((acc, e) => acc + (e.slots !== undefined ? e.slots : (e.duration === '4n' ? 2 : (e.duration === '2n' ? 4 : 1))), 0);
+    return Math.abs(total - 8) <= 0.15;
+}
+
+/**
+ * OMNIBOOK / CHARLIE PARKER ORGANIC SOLO STITCHER:
+ * Transforms an array of independently generated bars into ONE continuous, organic jazz solo:
+ *  - Pass 1 (Continuous Register Tracking): octave-aligns each bar (±12 st within G3–G5)
+ *    so bar[i+1]'s Beat 1 minimizes distance to bar[i]'s ending instead of jumping back to root+4!
+ *    Also introduces natural Parker `1&` syncopated phrase entries on new 4-bar phrases.
+ *  - Pass 2 (Guide-Tone Barline Glue + Phrase-End Breathing):
+ *    * On non-phrase-ending bars, inspects bar[i+1]'s ACTUAL first sounding pitch (`nextMidi`)
+ *      and smoothly steers slot 7 (or slots 6–7 as a 2-note Parker enclosure!) to land ±1 or ±2 st
+ *      from `nextMidi` (strictly `#` ascending, `b` descending), guaranteeing zero inorganic leaps.
+ *    * On phrase-ending bars (`barIdx % 4 === 3`), provides natural breathing room (Beat 3 strong
+ *      chord tone + Beat 4 quarter rest) when a bar would otherwise run relentlessly without rest.
+ *  - Preserves exact 4/4 (8.0 slots/bar), preserves all triplets (`tupletId`), and respects locked bars.
+ */
+function stitchOrganicBebopSolo(rawBarObjects) {
+    if (!Array.isArray(rawBarObjects) || rawBarObjects.length < 2) return rawBarObjects;
+
+    const SOFT_MIN = 55; // G3
+    const SOFT_MAX = 79; // G5
+    const HARD_MIN = 53; // F3
+    const HARD_MAX = 81; // A5
+    const CENTER_MIDI = 67; // G4
+
+    const getNoteEvents = (evs) => (evs || []).filter(e => e.type === 'note' && e.concertNote);
+    const isTupletEv = (e) => !!(e && (e.tupletGroup || e.tupletId || (e.slots !== undefined && Math.abs(e.slots - 2 / 3) < 0.05)));
+
+    // ── PASS 1: Continuous Octave Register Alignment & Natural Phrase Syncopation ──
+    let prevEndMidi = null;
+
+    rawBarObjects.forEach((barObj, i) => {
+        if (!barObj || !Array.isArray(barObj.rawEvents)) return;
+        const notes = getNoteEvents(barObj.rawEvents);
+        if (!notes.length) return;
+
+        if (!barObj.lockRegister && prevEndMidi !== null) {
+            const midis = notes.map(n => getMidiFromNoteName(n.concertNote));
+            const firstMidi = midis[0];
+            const barMin = Math.min(...midis);
+            const barMax = Math.max(...midis);
+
+            const candidates = [-12, 0, 12];
+            let bestShift = 0;
+            let bestScore = Infinity;
+
+            candidates.forEach(shift => {
+                const sMin = barMin + shift;
+                const sMax = barMax + shift;
+                let rangePenalty = 0;
+                if (sMin < HARD_MIN) rangePenalty += (HARD_MIN - sMin) * 10;
+                if (sMax > HARD_MAX) rangePenalty += (sMax - HARD_MAX) * 10;
+                if (sMin < SOFT_MIN) rangePenalty += (SOFT_MIN - sMin) * 1.5;
+                if (sMax > SOFT_MAX) rangePenalty += (sMax - SOFT_MAX) * 1.5;
+
+                const dist = Math.abs((firstMidi + shift) - prevEndMidi);
+                const centerPull = Math.abs(((sMin + sMax) / 2) - CENTER_MIDI) * 0.12;
+                const score = dist + rangePenalty + centerPull;
+
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestShift = shift;
+                }
+            });
+
+            if (bestShift !== 0) {
+                barObj.rawEvents = barObj.rawEvents.map(ev =>
+                    (ev.type === 'note' && ev.concertNote)
+                        ? { ...ev, concertNote: shiftConcertNoteOctave(ev.concertNote, bestShift) }
+                        : { ...ev }
+                );
+                barObj.modifiedByStitcher = true;
+            }
+        }
+
+        // Authentic Parker `1&` syncopated phrase start on alternating 4-bar phrase boundaries
+        if (barObj.allowSyncopation && !barObj.lockNotes && i > 0 && i % 8 === 4 && isExact8SlotGrid(barObj.rawEvents)) {
+            const ev0 = barObj.rawEvents[0];
+            if (ev0 && ev0.type === 'note' && !isTupletEv(ev0) && (ev0.slots === 1 || (ev0.slots === undefined && ev0.duration === '8n')) && barObj.rawEvents.length >= 6) {
+                barObj.rawEvents[0] = { type: 'rest', duration: '8n', slots: 1, startSlot: 0 };
+                barObj.modifiedByStitcher = true;
+            }
+        }
+
+        const updatedNotes = getNoteEvents(barObj.rawEvents);
+        if (updatedNotes.length) {
+            prevEndMidi = getMidiFromNoteName(updatedNotes[updatedNotes.length - 1].concertNote);
+        }
+    });
+
+    // ── PASS 2: Guide-Tone Barline Glue (±1/±2 st into bar[i+1]) & Phrase-End Breathing ──
+    for (let i = 0; i < rawBarObjects.length; i++) {
+        const barObj = rawBarObjects[i];
+        if (!barObj || barObj.lockNotes || !isExact8SlotGrid(barObj.rawEvents)) continue;
+
+        const bar = barObj.bar;
+        const sType = bar.chordType === '7' ? 'dominant' : (bar.chordType === 'm7' || bar.chordType === 'm7b5' ? 'minor' : 'major');
+        const isPhraseEnd = barObj.isPhraseEnd !== undefined ? barObj.isPhraseEnd : (i % 4 === 3);
+
+        // Case A: Natural Parker Phrase-End Breathing on Beat 3 + Quarter Rest on Beat 4
+        if (isPhraseEnd && barObj.allowBreath) {
+            const hasRest = barObj.rawEvents.some(e => e.type === 'rest');
+            const hasLateTuplet = barObj.rawEvents.some(e => isTupletEv(e) && (e.startSlot || 0) >= 3);
+            if (!hasRest && !hasLateTuplet) {
+                // Keep beats 1–2 (exact 4.0 slots)
+                const kept = [];
+                let accSlots = 0;
+                for (const ev of barObj.rawEvents) {
+                    const sl = ev.slots !== undefined ? ev.slots : (ev.duration === '4n' ? 2 : 1);
+                    if (accSlots + sl <= 4.05) {
+                        kept.push({ ...ev });
+                        accSlots += sl;
+                    } else {
+                        break;
+                    }
+                }
+                if (Math.abs(accSlots - 4) <= 0.1) {
+                    const lastKeptNote = [...kept].reverse().find(e => e.type === 'note' && e.concertNote);
+                    const anchorMidi = lastKeptNote ? getMidiFromNoteName(lastKeptNote.concertNote) : 67;
+                    const ch = CHORD_FORMULAS[bar.chordType] || CHORD_FORMULAS['7'];
+                    const rootBase = getMidiFromNoteName(`${bar.root}4`);
+                    const strongSemis = bar.chordType === '7'
+                        ? [0, ch.intervals[1] || 4, ch.intervals[2] || 7, ch.intervals[3] || 10]
+                        : [0, ch.intervals[1] || 4, ch.intervals[2] || 7, 9];
+                    const strongLbls = bar.chordType === '7' ? ['1', '3', '5', '♭7'] : ['1', '3', '5', '6'];
+
+                    let bestTargetMidi = anchorMidi;
+                    let bestLbl = '1';
+                    let bestD = 999;
+                    strongSemis.forEach((semi, idx) => {
+                        [-12, 0, 12].forEach(oct => {
+                            const cand = rootBase + semi + oct;
+                            if (cand >= SOFT_MIN && cand <= SOFT_MAX) {
+                                const d = Math.abs(cand - anchorMidi);
+                                if (d > 0 && d < bestD) {
+                                    bestD = d;
+                                    bestTargetMidi = cand;
+                                    bestLbl = strongLbls[idx];
+                                }
+                            }
+                        });
+                    });
+
+                    kept.push({
+                        type: 'note',
+                        concertNote: bebopSpell(bestTargetMidi, bar.root, sType, bestTargetMidi >= anchorMidi ? '#' : 'b'),
+                        duration: '4n',
+                        slots: 2,
+                        startSlot: 4,
+                        isTarget: true,
+                        degreeLabel: bestLbl
+                    });
+                    kept.push({
+                        type: 'rest',
+                        duration: '4n',
+                        slots: 2,
+                        startSlot: 6
+                    });
+                    if (isExact8SlotGrid(kept)) {
+                        barObj.rawEvents = kept;
+                        barObj.modifiedByStitcher = true;
+                    }
+                }
+            }
+            continue;
+        }
+
+        // Case B: Non-phrase-ending bar -> connect organically into bar[i+1]'s ACTUAL first sounding pitch!
+        if (i >= rawBarObjects.length - 1) continue;
+        const nextBarObj = rawBarObjects[i + 1];
+        const nextNotes = getNoteEvents(nextBarObj ? nextBarObj.rawEvents : []);
+        if (!nextNotes.length) continue;
+        const nextMidi = getMidiFromNoteName(nextNotes[0].concertNote);
+
+        const out = barObj.rawEvents.map(e => ({ ...e }));
+        const lastIdx = out.length - 1;
+        const tail = out[lastIdx];
+        if (!tail || isTupletEv(tail)) continue;
+
+        const pickLeadingMidi = (fromMidi) => {
+            if (fromMidi === null || fromMidi === undefined) return nextMidi - 1;
+            if (fromMidi < nextMidi) return nextMidi - 1; // chromatic ascending (#)
+            if (fromMidi > nextMidi) return nextMidi + 1; // chromatic descending (b)
+            return nextMidi - 1; // avoid static unison across barline
+        };
+
+        // Subcase B1: Ends on a quarter note (`4n`, 2 slots at slot 6) -> split into 8n + leading tone 8n at slot 7
+        if (tail.type === 'note' && (tail.duration === '4n' || tail.slots === 2)) {
+            const tailMidi = getMidiFromNoteName(tail.concertNote);
+            const leadMidi = pickLeadingMidi(tailMidi);
+            const dir = leadMidi < nextMidi ? '#' : 'b';
+            const s0 = tail.startSlot !== undefined ? tail.startSlot : 6;
+            out[lastIdx] = { ...tail, duration: '8n', slots: 1, startSlot: s0 };
+            out.push({
+                type: 'note',
+                concertNote: bebopSpell(leadMidi, bar.root, sType, dir),
+                duration: '8n',
+                slots: 1,
+                startSlot: s0 + 1,
+                isTarget: false,
+                degreeLabel: '→'
+            });
+            if (isExact8SlotGrid(out)) {
+                barObj.rawEvents = out;
+                barObj.modifiedByStitcher = true;
+            }
+            continue;
+        }
+
+        // Subcase B2: Ends with trailing rest(s) covering slot 7 -> add pickup leading tone on slot 7
+        if (tail.type === 'rest') {
+            const prevNoteEv = [...out].reverse().find(e => e.type === 'note' && e.concertNote);
+            const prevMidi = prevNoteEv ? getMidiFromNoteName(prevNoteEv.concertNote) : nextMidi - 2;
+            const leadMidi = pickLeadingMidi(prevMidi);
+            const dir = leadMidi < nextMidi ? '#' : 'b';
+            const leadEv = {
+                type: 'note',
+                concertNote: bebopSpell(leadMidi, bar.root, sType, dir),
+                duration: '8n',
+                slots: 1,
+                startSlot: 7,
+                isTarget: false,
+                degreeLabel: '→'
+            };
+            const tailSlots = tail.slots !== undefined ? tail.slots : (tail.duration === '4n' ? 2 : (tail.duration === '2n' ? 4 : 1));
+            if (tailSlots === 1) {
+                out[lastIdx] = leadEv;
+            } else if (tailSlots >= 2) {
+                const s0 = tail.startSlot !== undefined ? tail.startSlot : (8 - tailSlots);
+                const newRests = buildRestsForRange(s0, s0 + tailSlots - 1);
+                out.splice(lastIdx, 1, ...newRests, leadEv);
+            }
+            if (isExact8SlotGrid(out)) {
+                barObj.rawEvents = out;
+                barObj.modifiedByStitcher = true;
+            }
+            continue;
+        }
+
+        // Subcase B3: Ends on an 8th note at slot 7 -> if gap is 0 (static) or > 2 st (leap!),
+        // smoothly guide slot 7 (or slots 6-7 as a classic 2-note Parker enclosure!) into nextMidi!
+        if (tail.type === 'note' && (tail.slots === 1 || tail.duration === '8n')) {
+            const lastMidi = getMidiFromNoteName(tail.concertNote);
+            const gap = Math.abs(lastMidi - nextMidi);
+
+            if (gap === 0 || gap > 2) {
+                const prevEv = lastIdx >= 1 ? out[lastIdx - 1] : null;
+                const prev2Ev = lastIdx >= 2 ? out[lastIdx - 2] : null;
+                const prevMidi = (prevEv && prevEv.type === 'note' && prevEv.concertNote) ? getMidiFromNoteName(prevEv.concertNote) : null;
+                const prev2Midi = (prev2Ev && prev2Ev.type === 'note' && prev2Ev.concertNote) ? getMidiFromNoteName(prev2Ev.concertNote) : null;
+
+                const canEditSlot6 = prevEv && prevEv.type === 'note' && !isTupletEv(prevEv) && (prevEv.slots === 1 || (prevEv.slots === undefined && prevEv.duration === '8n'));
+
+                if (canEditSlot6 && prev2Midi !== null && Math.abs(prev2Midi - nextMidi) > 3) {
+                    // Classic Charlie Parker 2-note enclosure / chromatic approach on beats 4 & 4&!
+                    let m6, d6, m7, d7;
+                    if (prev2Midi > nextMidi) {
+                        // Coming from above: diatonic/chromatic upper neighbor -> chromatic lower neighbor -> UP to target!
+                        m6 = nextMidi + 1;
+                        d6 = 'b';
+                        m7 = nextMidi - 1;
+                        d7 = '#';
+                    } else {
+                        // Coming from below: 2 semitones below -> 1 semitone below -> UP to target!
+                        m6 = nextMidi - 2;
+                        d6 = '#';
+                        m7 = nextMidi - 1;
+                        d7 = '#';
+                    }
+                    out[lastIdx - 1] = {
+                        ...prevEv,
+                        concertNote: bebopSpell(m6, bar.root, sType, d6),
+                        isTarget: false,
+                        degreeLabel: 'Enc'
+                    };
+                    out[lastIdx] = {
+                        ...tail,
+                        concertNote: bebopSpell(m7, bar.root, sType, d7),
+                        isTarget: false,
+                        degreeLabel: '→'
+                    };
+                } else {
+                    // Single smooth leading-tone connection on slot 7 (±1 st into nextMidi!)
+                    const leadMidi = pickLeadingMidi(prevMidi);
+                    const dir = leadMidi < nextMidi ? '#' : 'b';
+                    out[lastIdx] = {
+                        ...tail,
+                        concertNote: bebopSpell(leadMidi, bar.root, sType, dir),
+                        isTarget: false,
+                        degreeLabel: '→'
+                    };
+                }
+
+                if (isExact8SlotGrid(out)) {
+                    barObj.rawEvents = out;
+                    barObj.modifiedByStitcher = true;
+                }
+            }
+        }
+    }
+
+    return rawBarObjects;
 }
 
 /**
@@ -1119,7 +1471,7 @@ function buildFullBebopTuneLeadSheet(lesson) {
         return bestDeg;
     };
 
-    const leadBars = flatBars.map((bar, barIdx) => {
+    const rawBarObjects = flatBars.map((bar, barIdx) => {
         const nextBar = flatBars[(barIdx + 1) % flatBars.length] || bar;
         const isPhraseEnd = (barIdx % 4 === 3);
         const phraseIdxCur = Math.floor(barIdx / 4);
@@ -1369,29 +1721,45 @@ function buildFullBebopTuneLeadSheet(lesson) {
             }
         }
 
-        // FLUENT PHRASING: never brake abruptly on a quarter note or trailing rest mid-phrase — fill with approach into nextBar!
-        rawEvents = connectPhraseFluentlyToNextBar(rawEvents, bar, nextBar, isPhraseEnd);
-
-        // Update prevEndMidi for smooth organic voice-leading into the next bar!
+        // Update prevEndMidi for smooth initial degree selection on the next bar
         const lastNoteEv = [...rawEvents].reverse().find(e => e.type === 'note' && e.concertNote);
         if (lastNoteEv) prevEndMidi = getMidiFromNoteName(lastNoteEv.concertNote);
 
+        return {
+            barIndex: barIdx,
+            bar,
+            trRoot,
+            writtenScale,
+            resourceTag: tag,
+            resourceType: 'scales',
+            subdivision: '8n',
+            isPhraseEnd,
+            allowSyncopation: true,
+            allowBreath: true,
+            rawEvents
+        };
+    });
+
+    // OMNIBOOK ORGANIC STITCHING: continuous octave tracking + ±1/±2 st barline glue + natural phrase breathing!
+    stitchOrganicBebopSolo(rawBarObjects);
+
+    const leadBars = rawBarObjects.map(obj => {
         // Transpose cleanly using the chord's OWN written diatonic scale (D7 -> F#, C7 -> Bb!)
-        const concertNotesOnly = rawEvents.filter(e => e.type === 'note').map(e => e.concertNote);
-        const writtenOnly = transposeSequenceForInstrument(concertNotesOnly, currentInstrument, writtenScale, trRoot);
+        const concertNotesOnly = obj.rawEvents.filter(e => e.type === 'note').map(e => e.concertNote);
+        const writtenOnly = transposeSequenceForInstrument(concertNotesOnly, currentInstrument, obj.writtenScale, obj.trRoot);
         let wIdx = 0;
-        const finalEvents = rawEvents.map(e => {
+        const finalEvents = obj.rawEvents.map(e => {
             if (e.type === 'rest') return e;
             return { ...e, note: writtenOnly[wIdx++] || e.concertNote };
         });
 
         return {
-            barIndex: barIdx,
-            bar,
-            chordRootTransposed: trRoot,
-            resourceTag: tag,
-            resourceType: 'scales',
-            subdivision: '8n',
+            barIndex: obj.barIndex,
+            bar: obj.bar,
+            chordRootTransposed: obj.trRoot,
+            resourceTag: obj.resourceTag,
+            resourceType: obj.resourceType,
+            subdivision: obj.subdivision,
             events: finalEvents
         };
     });

@@ -1109,7 +1109,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
     // Assemble each bar with melodic voice-leading (closest note connection for combinations!)
     let prevBarLastConcertMidi = null;
 
-    return flatBars.map((bar, barIdx) => {
+    const assembledBars = flatBars.map((bar, barIdx) => {
         const assign = assignments[barIdx] || { resourceType: 'scales', exerciseId: '1-7' };
         const trRoot = transposeChordRoot(bar.root, inst.semitones);
         const writtenScale = SCALE_FORMULAS[bar.scaleType]
@@ -1209,12 +1209,6 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                 tag = 'Notas Paso+';
             }
 
-            // Fluent bar-to-bar connection (zero abrupt quarter-note halts mid-phrase!)
-            if (typeof connectPhraseFluentlyToNextBar === 'function') {
-                const nextBar = flatBars[(barIdx + 1) % flatBars.length] || bar;
-                rawEvs = connectPhraseFluentlyToNextBar(rawEvs, bar, nextBar, (barIdx % 4 === 3));
-            }
-
             const lastEv = [...rawEvs].reverse().find(e => e.type === 'note' && e.concertNote);
             if (lastEv) prevBarLastConcertMidi = getMidiFromNoteName(lastEv.concertNote);
 
@@ -1244,6 +1238,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                 note: n,
                 concertNote: exData.notes[idx],
                 duration: exData.durations[idx] || (idx === writtenNotes.length - 1 ? '4n' : ex.subdivision),
+                slots: ex.subdivision === '8n' ? ((exData.durations[idx] === '4n' || idx === writtenNotes.length - 1) ? 2 : 1) : undefined,
                 startSlot: ex.subdivision === '8n' ? idx : undefined,
                 isTarget: idx === writtenNotes.length - 1,
                 degreeLabel: exData.degreeLabels[idx] || ''
@@ -1322,4 +1317,44 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
             resourceType: 'chord-tones'
         };
     });
+
+    // OMNIBOOK ORGANIC SOLO STITCHER across Repertoire / Guided Tune bars:
+    // Connects Bebop, 8n Scales, and Chord-Tones seamlessly in register and across barlines
+    // while strictly preserving Approaches (cross-bar anacrusis) and 16th-note Scales!
+    if (typeof stitchOrganicBebopSolo === 'function' && assembledBars.length >= 2) {
+        const stitchObjs = assembledBars.map((lb, idx) => {
+            const isApproach = lb.resourceType === 'approaches';
+            const is16n = lb.subdivision === '16n';
+            const isChordTones = lb.resourceType === 'chord-tones';
+            const isBebop = lb.resourceType === 'bebop';
+            return {
+                barIndex: idx,
+                bar: lb.bar,
+                rawEvents: lb.events.map(e => ({ ...e })),
+                lockRegister: isApproach || is16n,
+                lockNotes: isApproach || is16n || isChordTones,
+                isPhraseEnd: (idx % 4 === 3),
+                allowSyncopation: isBebop,
+                allowBreath: isBebop,
+                modifiedByStitcher: false
+            };
+        });
+
+        stitchOrganicBebopSolo(stitchObjs);
+
+        stitchObjs.forEach((st, idx) => {
+            if (!st.modifiedByStitcher) return;
+            const lb = assembledBars[idx];
+            const trRoot = lb.chordRootTransposed;
+            const writtenScale = SCALE_FORMULAS[lb.bar.scaleType]
+                ? buildScale(trRoot, SCALE_FORMULAS[lb.bar.scaleType].intervals, 4)
+                : null;
+            const concertOnly = st.rawEvents.filter(e => e.type === 'note' && e.concertNote).map(e => e.concertNote);
+            const writtenOnly = transposeSequenceForInstrument(concertOnly, instrumentKey, writtenScale, trRoot);
+            let wIdx = 0;
+            lb.events = st.rawEvents.map(e => (e.type === 'rest' ? e : { ...e, note: writtenOnly[wIdx++] || e.concertNote }));
+        });
+    }
+
+    return assembledBars;
 }
