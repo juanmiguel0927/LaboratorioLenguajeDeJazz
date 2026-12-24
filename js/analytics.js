@@ -89,10 +89,12 @@ function getAnalyticsMetrics() {
         : 0;
 
     const bebopTotal = (typeof BEBOP_LESSONS !== 'undefined' && BEBOP_LESSONS.length) ? BEBOP_LESSONS.length : 12;
+    const bluesTotal = (typeof BLUES_RESOLUTIONS !== 'undefined' && BLUES_RESOLUTIONS.length) ? BLUES_RESOLUTIONS.length : 11;
     const pillars = [
         { key: 'scales', label: 'Escalas', current: cov.scales, total: 28, pct: Math.round((cov.scales / 28) * 100), color: '#0284C7' },
         { key: 'combos', label: 'Combinaciones', current: cov.combos, total: 42, pct: Math.round((cov.combos / 42) * 100), color: '#8B5CF6' },
         { key: 'approaches', label: 'Aproximaciones', current: cov.approaches, total: 23, pct: Math.round((cov.approaches / 23) * 100), color: '#D97706' },
+        { key: 'blues', label: 'Resoluciones Blues', current: cov.blues || 0, total: bluesTotal, pct: Math.round(((cov.blues || 0) / bluesTotal) * 100), color: '#6366F1' },
         { key: 'bebop', label: 'Metodología Bebop', current: cov.bebop || 0, total: bebopTotal, pct: Math.round(((cov.bebop || 0) / bebopTotal) * 100), color: '#EA580C' },
         { key: 'ear', label: 'Oído', current: gamificationState.earCorrect, total: Math.max(1, gamificationState.earTotal), pct: earAcc, color: '#10B981', customText: `${earAcc}% (${gamificationState.earCorrect}/${gamificationState.earTotal})` },
         { key: 'tunes', label: 'Repertorio', current: cov.tunes, total: 24, pct: Math.round((cov.tunes / 24) * 100), color: '#EC4899' }

@@ -177,6 +177,13 @@ function getSubFilterOptions(resourceType) {
             { value: 'tier-4', label: 'Solo Nivel 4 — Fundamentales' }
         ];
     }
+    if (resourceType === 'blues') {
+        const opts = [{ value: 'all', label: 'Todas las 11 Resoluciones Blues (7 Mayores · 4 Menores)' }];
+        if (typeof BLUES_RESOLUTION_GROUPS !== 'undefined') {
+            BLUES_RESOLUTION_GROUPS.forEach(g => opts.push({ value: g, label: `Solo ${g}` }));
+        }
+        return opts;
+    }
     if (resourceType === 'bebop') {
         return [
             { value: 'all', label: 'Todo Bebop (Completo)' },
@@ -187,7 +194,9 @@ function getSubFilterOptions(resourceType) {
             { value: 'impMin', label: 'Solo Importante Menor y °7 en 3.ª' },
             { value: 'endings', label: 'Solo Esquemas V7→I y Finales (1& / 3&)' },
             { value: 'tritone', label: 'Solo Sustitución Tritonal' },
-            { value: 'phrases', label: 'Solo Frases de Saltos (5–4–3–2)' }
+            { value: 'phrases', label: 'Solo Frases de Saltos (5–4–3–2)' },
+            { value: 'extension', label: 'Solo Deflexión, Encierro y Spins' },
+            { value: 'perpetual', label: 'Solo Mov. Perpetuo y Enlaces Simétricos' }
         ];
     }
     // approaches
@@ -254,7 +263,16 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
         bebopTechPool = ['extras', 'diatonic', 'sixdim', 'triplets', 'impMin', 'endings', 'tritone', 'phrases', 'extension', 'perpetual'];
     }
     const phraseBebopTechs = Array.from({ length: numPhrases }, () => pick(bebopTechPool));
-    const phraseTypes = ['scales', 'chord-tones', 'approaches', 'bebop'];
+    let bluesPool = typeof BLUES_RESOLUTIONS !== 'undefined' ? [...BLUES_RESOLUTIONS] : [];
+    if (lessonConstraint && Array.isArray(lessonConstraint.bluesIds) && lessonConstraint.bluesIds.length) {
+        const restrictedB = bluesPool.filter(r => lessonConstraint.bluesIds.includes(r.id));
+        if (restrictedB.length) bluesPool = restrictedB;
+    } else if (resourceType === 'blues' && subFilter !== 'all') {
+        const grp = bluesPool.filter(r => r.group === subFilter);
+        if (grp.length) bluesPool = grp;
+    }
+    const phraseBlues = Array.from({ length: numPhrases }, () => pick(bluesPool));
+    const phraseTypes = ['scales', 'chord-tones', 'approaches', 'blues', 'bebop'];
 
     return bars.map((bar, barIdx) => {
         const phraseIdx = Math.floor(barIdx / 4);
@@ -262,6 +280,32 @@ function generateStrictRandomAssignments(tune, resourceType, subFilter = 'all', 
         const effectiveType = resourceType === 'mixed'
             ? phraseTypes[phraseIdx % phraseTypes.length]
             : resourceType;
+
+        if (effectiveType === 'blues' && bluesPool.length) {
+            const br = phraseBlues[phraseIdx] || bluesPool[0];
+            const allowedTargets = (lessonConstraint && Array.isArray(lessonConstraint.allowedTargetIndices) && lessonConstraint.allowedTargetIndices.length)
+                ? lessonConstraint.allowedTargetIndices
+                : [0, 1, 2, 3];
+            const allowedBeats = (lessonConstraint && Array.isArray(lessonConstraint.allowedBeats) && lessonConstraint.allowedBeats.length)
+                ? lessonConstraint.allowedBeats
+                : [1, 2, 3, 4];
+            const targetIdx = allowedTargets[barIdx % allowedTargets.length];
+            const beat = allowedBeats[barIdx % allowedBeats.length];
+            const offBeat = (lessonConstraint && typeof lessonConstraint.offBeat === 'boolean') ? lessonConstraint.offBeat : false;
+            const degKeys = [1, 3, 5, 7, 9, 11, 13];
+            const degKey = degKeys[targetIdx] || 3;
+            const targetLbl = `T${iMap[degKey] || degKey}`;
+            return {
+                resourceType: 'blues',
+                bluesResId: br.id,
+                bluesName: br.name,
+                bluesFormula: br.formula,
+                targetIdx,
+                beat,
+                offBeat,
+                badge: `Blues ${br.formula.split('→')[0].trim()}→${targetLbl}`
+            };
+        }
 
         if (effectiveType === 'bebop') {
             const tech = phraseBebopTechs[phraseIdx] || 'extras';
@@ -500,6 +544,26 @@ function renderSelectedBarNotation(container, bar, assignment) {
         return { concertNotes: seq, durations: rhythm.events.map(ev => ev.duration), mode: 'custom' };
     }
 
+    // Strict 'blues'
+    if (assignment.resourceType === 'blues' && typeof buildBluesResolutionSequence === 'function') {
+        const targets = getTargetEntries(bar.root, bar.chordType, bar.scaleType, [], false);
+        const entry = targets[assignment.targetIdx] || targets[1] || targets[0];
+        const seq = buildBluesResolutionSequence(assignment.bluesResId, entry.note, bar.root, bar.scaleType);
+        const writtenAll = transposeSequenceForInstrument([...seq, entry.note], currentInstrument, writtenScale, transposedRoot);
+        renderNotationSVG(container, {
+            approachNotes: writtenAll.slice(0, -1),
+            targetNote: writtenAll[writtenAll.length - 1],
+            targetBeat: assignment.beat,
+            offBeat: assignment.offBeat,
+            chordLabel,
+            targetDegreeLabel: entry.degreeLabel,
+            clef: inst.clef,
+            namingMode: noteNamingMode,
+            showNoteLabels: true
+        });
+        return { approachNotes: seq, targetNote: entry.note, beat: assignment.beat, offBeat: assignment.offBeat, mode: 'approach' };
+    }
+
     // Strict 'approaches'
     const targets = getTargetEntries(bar.root, bar.chordType, bar.scaleType, assignment.comboCode, false);
     const entry = targets[assignment.targetIdx] || targets[0];
@@ -562,10 +626,11 @@ function renderRepertoireView() {
     syncRepBpmToTransport(activeBpm);
 
     const resourceTitleMap = {
-        'mixed': 'Integral (Escalas + Combinaciones + Aproximaciones + Bebop)',
+        'mixed': 'Integral (Escalas + Combinaciones + Aproximaciones + Blues + Bebop)',
         'scales': 'Escalas de Acorde (estricto)',
         'chord-tones': 'Tonos y 42 Combinaciones (estricto)',
         'approaches': 'Aproximaciones (cambia cada 4 compases)',
+        'blues': 'Resoluciones Blues (7 Mayores · 4 Menores)',
         'bebop': 'Lenguaje Bebop (estricto)'
     };
 
@@ -687,10 +752,11 @@ function renderRepertoireView() {
                     <div>
                         <label class="text-[11px] font-semibold theme-muted block mb-1">Recurso Estricto</label>
                         <select id="rep-resource-select" class="w-full p-2 text-xs sm:text-sm theme-select">
-                            <option value="mixed" ${repResourceType === 'mixed' ? 'selected' : ''}>🌟 Integral (Escalas + Comb. + Aprox. + Bebop)</option>
+                            <option value="mixed" ${repResourceType === 'mixed' ? 'selected' : ''}>🌟 Integral (Escalas + Comb. + Aprox. + Blues + Bebop)</option>
                             <option value="scales" ${repResourceType === 'scales' ? 'selected' : ''}>Solo Escalas de Acorde</option>
                             <option value="chord-tones" ${repResourceType === 'chord-tones' ? 'selected' : ''}>Solo Tonos y 42 Combinaciones</option>
                             <option value="approaches" ${repResourceType === 'approaches' ? 'selected' : ''}>Solo Aproximaciones (cada 4 comp.)</option>
+                            <option value="blues" ${repResourceType === 'blues' ? 'selected' : ''}>🎷 Solo Resoluciones Blues</option>
                             <option value="bebop" ${repResourceType === 'bebop' ? 'selected' : ''}>🎺 Solo Lenguaje Bebop</option>
                         </select>
                     </div>
@@ -773,11 +839,13 @@ function renderRepertoireView() {
                             const hasScales = repBarAssignments.some(a => a.resourceType === 'scales');
                             const hasCombos = repBarAssignments.some(a => a.resourceType === 'chord-tones');
                             const hasAppr = repBarAssignments.some(a => a.resourceType === 'approaches');
+                            const hasBlues = repBarAssignments.some(a => a.resourceType === 'blues');
                             const hasBebop = repBarAssignments.some(a => a.resourceType === 'bebop');
                             const chips = [];
                             if (hasScales) chips.push('<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 font-semibold">🎼 Escalas</span>');
                             if (hasCombos) chips.push('<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-semibold">🎯 Combinaciones</span>');
                             if (hasAppr) chips.push('<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 font-semibold">⚡ Aproximaciones</span>');
+                            if (hasBlues) chips.push('<span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 font-semibold">🎷 Res. Blues</span>');
                             if (hasBebop) chips.push('<span class="px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-700 font-semibold">🎺 Bebop</span>');
                             return chips.join('');
                         })()}

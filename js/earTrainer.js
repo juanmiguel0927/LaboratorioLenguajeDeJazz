@@ -15,12 +15,16 @@ function getCoherentEarContext() {
         const studiedApproachIds = new Set();
         const studiedScaleKeys = new Set();
         const studiedCombos = [];
+        const studiedBluesIds = new Set();
         for (let i = 0; i <= guidedLessonIndex; i++) {
             const l = GUIDED_CURRICULUM[i];
             if (!l) continue;
             if (l.approachId) studiedApproachIds.add(l.approachId);
             (l.scales || []).forEach(s => studiedScaleKeys.add(s));
             (l.combos || []).forEach(c => studiedCombos.push(c));
+            if (typeof getGuidedLessonBluesIds === 'function') {
+                getGuidedLessonBluesIds(i).forEach(bid => studiedBluesIds.add(bid));
+            }
         }
         const studiedApproaches = allApproaches.filter(a => studiedApproachIds.has(a.id));
         const currentApproach = allApproaches.find(a => a.id === lesson.approachId) || studiedApproaches[0] || allApproaches[0];
@@ -69,6 +73,7 @@ function getCoherentEarContext() {
             distractorApproaches: studiedApproaches.length >= 2 ? studiedApproaches : distractorGroup,
             studiedScaleKeys: Array.from(studiedScaleKeys),
             studiedCombos: uniqueCombos.length ? uniqueCombos : lesson.combos,
+            studiedBluesIds: Array.from(studiedBluesIds),
             bebopLevel: bhNum,
             bebopTotal: bhTotal
         };
@@ -92,6 +97,7 @@ function getCoherentEarContext() {
         distractorApproaches: allApproaches,
         studiedScaleKeys: Object.keys(SCALE_FORMULAS),
         studiedCombos: COMBINATION_TIERS.flatMap(t => t.pairs),
+        studiedBluesIds: typeof BLUES_RESOLUTIONS !== 'undefined' ? BLUES_RESOLUTIONS.map(r => r.id) : [],
         bebopLevel: bhTotalFree,
         bebopTotal: bhTotalFree
     };
@@ -190,10 +196,35 @@ function replayEarTrainerAudio() {
 }
 
 function buildEarQuestion(ctx) {
-    const kinds = ['approaches', 'scales', 'combos', 'bebop'];
+    const kinds = ['approaches', 'scales', 'combos', 'blues', 'bebop'];
     const chosenKind = earTrainerCategory === 'all'
         ? kinds[Math.floor(Math.random() * kinds.length)]
         : earTrainerCategory;
+
+    if (chosenKind === 'blues' && typeof BLUES_RESOLUTIONS !== 'undefined' && typeof buildBluesResolutionSequence === 'function') {
+        const pool = (ctx.studiedBluesIds && ctx.studiedBluesIds.length)
+            ? BLUES_RESOLUTIONS.filter(r => ctx.studiedBluesIds.includes(r.id))
+            : BLUES_RESOLUTIONS.slice(0, 4);
+        const distractorPool = pool.length >= 2 ? pool : BLUES_RESOLUTIONS.slice(0, 4);
+        const correct = pool[Math.floor(Math.random() * pool.length)] || BLUES_RESOLUTIONS[0];
+        const wrongs = distractorPool.filter(r => r.id !== correct.id).sort(() => Math.random() - 0.5).slice(0, 3);
+        const targets = getTargetEntries(ctx.root, ctx.chordType, ctx.scaleKey, [], false);
+        const chosenTarget = targets[1] || targets[0];
+        const seq = buildBluesResolutionSequence(correct.id, chosenTarget ? chosenTarget.note : 'E4', ctx.root, ctx.scaleKey);
+        return {
+            kind: 'approaches',
+            root: ctx.root,
+            chordType: ctx.chordType,
+            scaleKey: ctx.scaleKey,
+            target: chosenTarget ? chosenTarget.note : 'E4',
+            targetDegreeLabel: chosenTarget ? chosenTarget.degreeLabel : 'T3',
+            sequence: seq,
+            correctAnswer: { id: correct.id, name: `🎷 ${correct.name} (${correct.formula})` },
+            options: [correct, ...wrongs]
+                .map(r => ({ id: r.id, name: `🎷 ${r.name}` }))
+                .sort(() => Math.random() - 0.5)
+        };
+    }
 
     if (chosenKind === 'scales') {
         const poolKeys = ctx.studiedScaleKeys.length ? ctx.studiedScaleKeys : [ctx.scaleKey];

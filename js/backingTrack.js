@@ -500,6 +500,13 @@ function triggerBackingStep(time) {
                 const btn = document.querySelector('#approach-card-container .target-button.active-target')
                     || document.querySelector('#approach-card-container .target-button');
                 if (btn) btn.click();
+            } else if (document.getElementById('tab-blues')?.classList.contains('active')) {
+                if (typeof pendingTargetBeat !== 'undefined' && pendingTargetBeat !== null) {
+                    selectedTargetBeat = pendingTargetBeat;
+                    pendingTargetBeat = null;
+                    if (typeof renderBluesResolutionsView === 'function') renderBluesResolutionsView();
+                }
+                document.getElementById('play-blues-res-btn')?.click();
             }
         }
     }

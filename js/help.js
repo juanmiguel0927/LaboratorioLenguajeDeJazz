@@ -64,7 +64,14 @@ function getGlossaryContent() {
             <li><button class="interactive-sigla" data-sigla="WB">${soundIcon} WB</button>: <strong>Whole Step Below</strong> (Tono Entero Abajo).</li>
         </ul>
 
-        <h2>4. Metodología Bebop (12 Lecciones · 55 Sub-temas)</h2>
+        <h2>4. Resoluciones Blues (11 Fórmulas: 7 Mayores · 4 Menores · Tiempos 1–4)</h2>
+        <ul>
+            <li><strong>7 Resoluciones Mayores:</strong> <em>Resolución de #2</em> (<code>#2–3–1</code>), <em>de ♭3</em> (<code>♭3–2–1</code>), <em>de 4</em> (<code>4–#2–3–1</code>), <em>de #4</em> (<code>3–4–#4–5–#2–3–1</code>), <em>de ♭5</em> (<code>♭5–4–#2–3–1</code>), <em>de ♭7 v1</em> (<code>♭7–5</code>) y <em>de ♭7 v2</em> (<code>♭7–6–5</code>).</li>
+            <li><strong>4 Resoluciones Menores:</strong> <em>Resolución de 2</em> (<code>2–♭3–1</code>), <em>de ♭5</em> (<code>♭5–5–♭3</code>), <em>de ♭7</em> (<code>♭7–6–5–♭3</code>) y <em>de 6</em> (<code>6–♭7–♭3</code>).</li>
+            <li><strong>Aplicación Universal en Tiempos 1, 2, 3 y 4:</strong> Cada resolución muestra su nombre y fórmula exacta, funciona sobre <strong>cualquier tipo de acorde</strong> y acomoda automáticamente la partitura (con anacrusa) para llegar a la nota objetivo en el tiempo elegido. Integradas en el <strong>Plan Guiado (11/11)</strong>, <strong>Repertorio</strong> y <strong>Oído</strong>.</li>
+        </ul>
+
+        <h2>5. Metodología Bebop (12 Lecciones · 55 Sub-temas)</h2>
         <ul>
             <li><strong>Notas de Paso (L1–L2):</strong> 1 nota extra desde tónica (<code>8–7–♭7</code> en Dominante; <code>6–♭6–5</code> en Mayor/Menor) y normas completas para iniciar en cualquier grado: Pares (0 o 2 extras) e Impares (1 o 3 extras).</li>
             <li><strong>Rutina Diatónica (L3) y Escalas 6+°7 (L4):</strong> Terceras, Tríadas en Tresillos, Cuatríadas I–VII, CB a contratiempo + Tresillo, Pivoting diatónico, frases ii–V–I y las 4 escalas de 8 sonidos (<code>I6+VII°7</code>, <code>Im6+VII°7</code>, <code>I7+II°7</code>, <code>I7♭5+II°7</code>).</li>

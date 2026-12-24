@@ -86,6 +86,9 @@ function refreshAllNotationViews() {
     if (typeof renderChordTonesView === 'function' && document.getElementById('tab-chord-tones')?.classList.contains('active')) {
         renderChordTonesView();
     }
+    if (typeof renderBluesResolutionsView === 'function' && document.getElementById('tab-blues')?.classList.contains('active')) {
+        renderBluesResolutionsView();
+    }
     if (typeof renderRepertoireView === 'function' && document.getElementById('tab-repertoire')?.classList.contains('active')) {
         renderRepertoireView();
     }
@@ -115,6 +118,7 @@ function advance3Over4Beat(card) {
 function setupControls() {
     document.body.addEventListener('click', initAudio, { once: true });
     document.getElementById('tab-lab').addEventListener('click', () => switchTab('lab'));
+    document.getElementById('tab-blues')?.addEventListener('click', () => switchTab('blues'));
     document.getElementById('tab-scales').addEventListener('click', () => switchTab('scales'));
     document.getElementById('tab-chord-tones').addEventListener('click', () => switchTab('chord-tones'));
     document.getElementById('tab-bebop')?.addEventListener('click', () => switchTab('bebop'));
@@ -425,6 +429,8 @@ async function triggerUnifiedFreePlay() {
             const btn = document.querySelector('#approach-card-container .target-button.active-target')
                 || document.querySelector('#approach-card-container .target-button');
             if (btn) btn.click();
+        } else if (document.getElementById('tab-blues')?.classList.contains('active')) {
+            document.getElementById('play-blues-res-btn')?.click();
         }
     }
     renderFreeModePlaybackBar();
@@ -437,7 +443,7 @@ function renderFreeModePlaybackBar() {
     if (!bar) return;
     const isGuided = typeof guidedActive !== 'undefined' && guidedActive;
     const activeTabId = document.querySelector('nav .tab.active')?.id || 'tab-scales';
-    const showOnTab = ['tab-scales', 'tab-chord-tones', 'tab-lab'].includes(activeTabId);
+    const showOnTab = ['tab-scales', 'tab-chord-tones', 'tab-lab', 'tab-blues'].includes(activeTabId);
 
     if (isGuided || !showOnTab) {
         bar.classList.add('hidden');
@@ -530,6 +536,7 @@ function switchTab(tab) {
         'scales': 'chord-scales-view',
         'chord-tones': 'chord-tones-view',
         'lab': 'practice-lab-view',
+        'blues': 'blues-resolutions-view',
         'bebop': 'bebop-view',
         'repertoire': 'repertoire-view',
         'ear-trainer': 'ear-trainer-view'
@@ -538,6 +545,7 @@ function switchTab(tab) {
         'scales': 'tab-scales',
         'chord-tones': 'tab-chord-tones',
         'lab': 'tab-lab',
+        'blues': 'tab-blues',
         'bebop': 'tab-bebop',
         'repertoire': 'tab-repertoire',
         'ear-trainer': 'tab-ear-trainer'
@@ -580,6 +588,8 @@ function switchTab(tab) {
         renderChordTonesView();
     } else if (tab === 'lab') {
         renderActiveApproachCard();
+    } else if (tab === 'blues' && typeof renderBluesResolutionsView === 'function') {
+        renderBluesResolutionsView();
     } else if (tab === 'bebop' && typeof renderBebopView === 'function') {
         renderBebopView();
     } else if (tab === 'repertoire' && typeof renderRepertoireView === 'function') {
@@ -1387,7 +1397,7 @@ async function exportActiveScoreToPDF() {
         return;
     }
 
-    const viewIds = ['repertoire-view', 'bebop-view', 'chord-scales-view', 'chord-tones-view', 'practice-lab-view', 'ear-trainer-view'];
+    const viewIds = ['repertoire-view', 'bebop-view', 'blues-resolutions-view', 'chord-scales-view', 'chord-tones-view', 'practice-lab-view', 'ear-trainer-view'];
     let targetEl = null;
     let viewTitle = 'Partitura de Práctica';
     let viewSubtitle = '';

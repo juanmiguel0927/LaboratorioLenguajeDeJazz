@@ -316,11 +316,11 @@ const APPROACH_DEFINITIONS = {
 const TOUR_STEPS = [
     {
         selector: '#guided-mode-header-btn',
-        content: '<h3>1. Práctica Guiada Automática (24 Lecciones · 100 % Cobertura)</h3><p>Programa progresivo en 4 niveles × 6 lecciones. Cada sesión te guía por <strong>6 pasos (A · Escala → B · Combinaciones → C · Aproximaciones con 4 reps c/u → D · Bebop con los 55 sub-temas paso a paso → E · Oído Acumulativo → F · Tema Completo con solos orgánicos)</strong> y permite <strong>Reiniciar Lección, Nivel o Todo</strong>.</p>'
+        content: '<h3>1. Práctica Guiada Automática (24 Lecciones · 100 % Cobertura)</h3><p>Programa progresivo en 4 niveles × 6 lecciones. Cada sesión te guía por <strong>7 pasos (A · Escala → B · Combinaciones → C · Aproximaciones → D · Resoluciones Blues → E · Bebop con 55 sub-temas → F · Oído Acumulativo → G · Tema Completo con solos orgánicos)</strong> y permite <strong>Reiniciar Lección, Nivel o Todo</strong>.</p>'
     },
     {
         selector: 'nav[aria-label="Navegación principal"]',
-        content: '<h3>2. Seis Áreas del Lenguaje de Jazz</h3><p><strong>Escalas</strong> (28 modos, Comparador A/B, Tono Guía y Tensiones), <strong>Tonos y Combinaciones</strong> (42 pares enlazados + 9 ritmos), <strong>Aproximaciones</strong> (23 patrones en tiempos 1–4, &amp; y 3/4), <strong>Bebop</strong> (12 lecciones · 55 sub-temas), <strong>Repertorio</strong> (100 estándares con solos orgánicos y Paso a Paso <code>⏮ Nota / Nota ⏭</code>) y <strong>Oído</strong> acumulativo.</p>'
+        content: '<h3>2. Siete Áreas del Lenguaje de Jazz</h3><p><strong>Escalas</strong> (28 modos), <strong>Tonos y Combinaciones</strong> (42 pares + 9 ritmos), <strong>Aproximaciones</strong> (23 patrones), <strong>Resoluciones Blues</strong> (11 fórmulas: 7 mayores y 4 menores con nombre y fórmula en tiempos 1–4 sobre cualquier acorde), <strong>Bebop</strong> (12 lecciones · 55 sub-temas), <strong>Repertorio</strong> (100 estándares con solos orgánicos y Paso a Paso) y <strong>Oído</strong> acumulativo.</p>'
     },
     {
         selector: '#chord-scales-view',

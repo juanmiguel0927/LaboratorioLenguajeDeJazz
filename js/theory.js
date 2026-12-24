@@ -1014,17 +1014,29 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
     const inst = INSTRUMENT_TRANSPOSITIONS[instrumentKey] || INSTRUMENT_TRANSPOSITIONS.C;
     const totalBars = flatBars.length;
 
-    // Pre-build global 8th-note slot grid for approach bars (allows cross-barline pickups into previous bar!)
+    // Pre-build global 8th-note slot grid for approach & blues resolution bars (allows cross-barline pickups!)
     const approachSlotGrid = new Array(totalBars * 8).fill(null);
-    const hasAnyApproach = assignments.some(a => a && a.resourceType === 'approaches');
+    const hasAnyApproach = assignments.some(a => a && (a.resourceType === 'approaches' || a.resourceType === 'blues'));
 
     if (hasAnyApproach) {
         flatBars.forEach((bar, barIdx) => {
             const assign = assignments[barIdx];
-            if (!assign || assign.resourceType !== 'approaches') return;
+            if (!assign || (assign.resourceType !== 'approaches' && assign.resourceType !== 'blues')) return;
 
-            const targets = getTargetEntries(bar.root, bar.chordType, bar.scaleType, assign.comboCode, false);
-            const entry = targets[assign.targetIdx] || targets[0];
+            let entry = null;
+            if (assign.resourceType === 'blues' && typeof buildBluesResolutionSequence === 'function') {
+                const targets = getTargetEntries(bar.root, bar.chordType, bar.scaleType, [], false);
+                const tEntry = targets[assign.targetIdx] || targets[1] || targets[0];
+                if (tEntry) {
+                    entry = {
+                        ...tEntry,
+                        sequence: buildBluesResolutionSequence(assign.bluesResId, tEntry.note, bar.root, bar.scaleType)
+                    };
+                }
+            } else {
+                const targets = getTargetEntries(bar.root, bar.chordType, bar.scaleType, assign.comboCode, false);
+                entry = targets[assign.targetIdx] || targets[0];
+            }
             if (!entry) return;
 
             const trRoot = transposeChordRoot(bar.root, inst.semitones);
@@ -1042,8 +1054,8 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
             const concertApp = entry.sequence;
             const concertTarget = entry.note;
 
-            // Only allow cross-barline pickup into barIdx - 1 if barIdx - 1 is also an approach bar
-            const prevIsApproach = barIdx > 0 && assignments[barIdx - 1] && assignments[barIdx - 1].resourceType === 'approaches';
+            // Only allow cross-barline pickup into barIdx - 1 if barIdx - 1 is also an approach/blues bar
+            const prevIsApproach = barIdx > 0 && assignments[barIdx - 1] && (assignments[barIdx - 1].resourceType === 'approaches' || assignments[barIdx - 1].resourceType === 'blues');
             let localTargetSlot = (assign.beat - 1) * 2 + (assign.offBeat ? 1 : 0);
             if (!prevIsApproach && localTargetSlot - appNotes.length < 0) {
                 localTargetSlot = Math.min(6, appNotes.length + (appNotes.length % 2));
@@ -1116,7 +1128,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
             ? buildScale(trRoot, SCALE_FORMULAS[bar.scaleType].intervals, 4)
             : null;
 
-        if (assign.resourceType === 'approaches') {
+        if (assign.resourceType === 'approaches' || assign.resourceType === 'blues') {
             const events = [];
             let pos = 0;
             while (pos < 8) {
@@ -1140,8 +1152,10 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
                 bar,
                 chordRootTransposed: trRoot,
                 events,
-                resourceTag: `Aprox. ${assign.comboCode ? assign.comboCode.join(',') : ''}`,
-                resourceType: 'approaches'
+                resourceTag: assign.resourceType === 'blues'
+                    ? (assign.badge || 'Res. Blues')
+                    : `Aprox. ${assign.comboCode ? assign.comboCode.join(',') : ''}`,
+                resourceType: assign.resourceType
             };
         }
 
@@ -1331,7 +1345,7 @@ function buildLeadSheetBars(flatBars, assignments, instrumentKey = 'C') {
     // while strictly preserving Approaches (cross-bar anacrusis) and 16th-note Scales!
     if (typeof stitchOrganicBebopSolo === 'function' && assembledBars.length >= 2) {
         const stitchObjs = assembledBars.map((lb, idx) => {
-            const isApproach = lb.resourceType === 'approaches';
+            const isApproach = lb.resourceType === 'approaches' || lb.resourceType === 'blues';
             const is16n = lb.subdivision === '16n';
             const isChordTones = lb.resourceType === 'chord-tones';
             const isBebop = lb.resourceType === 'bebop';
