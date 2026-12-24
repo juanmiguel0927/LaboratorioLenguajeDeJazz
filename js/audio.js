@@ -161,11 +161,16 @@ function isIOSDevice() {
     return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
+function getSilentWavDataUri() {
+    // Valid 58-byte silent PCM WAV (switches iOS WebKit audio session to 'playback' even with mute switch ON!)
+    return 'data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhDgAAAAAAAAAAAAAAAAAAAAAA';
+}
+
 /**
  * Bulletproof iPhone / iOS Safari & Chrome WebKit audio unlock:
- * 1. Switches iOS audio session to 'playback' (so sound works EVEN with the iPhone side mute switch ON!).
- * 2. Plays a 1-sample silent HTML5 <audio playsinline> WAV synchronously on user gesture (iOS 12-18).
- * 3. Resumes the raw Web AudioContext synchronously and triggers a 1-sample silent AudioBufferSourceNode.
+ * 1. Switches iOS audio session to 'playback' (iOS 17+: sounds even with physical mute switch ON).
+ * 2. Plays a valid silent HTML5 <audio playsinline> WAV on every user gesture until running (iOS 12-18).
+ * 3. Resumes Tone.context & raw AudioContext synchronously and triggers a 1-sample silent buffer at native sampleRate.
  */
 function unlockIOSAudioSessionSync() {
     try {
@@ -174,21 +179,21 @@ function unlockIOSAudioSessionSync() {
         }
     } catch (_) { /* ignore */ }
 
-    if (isIOSDevice() && !iosAudioUnlocked && typeof document !== 'undefined') {
+    if (typeof document !== 'undefined') {
         try {
             if (!iosSilentAudioEl) {
-                iosSilentAudioEl = document.createElement('audio');
-                iosSilentAudioEl.setAttribute('playsinline', '');
-                iosSilentAudioEl.setAttribute('webkit-playsinline', '');
-                iosSilentAudioEl.preload = 'auto';
-                // Valid 44-byte silent PCM WAV (switches iOS WebKit to Playback audio session!)
-                iosSilentAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+                const audioEl = document.createElement('audio');
+                audioEl.setAttribute('playsinline', '');
+                audioEl.setAttribute('webkit-playsinline', '');
+                audioEl.setAttribute('x-webkit-airplay', 'deny');
+                audioEl.preload = 'auto';
+                audioEl.volume = 0.01;
+                audioEl.src = getSilentWavDataUri();
+                iosSilentAudioEl = audioEl;
             }
-            const p = iosSilentAudioEl.play();
-            if (p && typeof p.then === 'function') {
-                p.then(() => { iosAudioUnlocked = true; }).catch(() => {});
-            } else {
-                iosAudioUnlocked = true;
+            if (iosSilentAudioEl && iosSilentAudioEl.paused) {
+                const p = iosSilentAudioEl.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
             }
         } catch (_) { /* ignore */ }
     }
@@ -197,46 +202,39 @@ function unlockIOSAudioSessionSync() {
         if (typeof Tone !== 'undefined' && Tone.context) {
             const rawCtx = Tone.context.rawContext || Tone.context._context || Tone.context;
             if (rawCtx && rawCtx.state !== 'running' && typeof rawCtx.resume === 'function') {
-                rawCtx.resume().catch(() => {});
+                const rp = rawCtx.resume();
+                if (rp && typeof rp.catch === 'function') rp.catch(() => {});
             }
-            if (rawCtx && typeof rawCtx.createBuffer === 'function' && typeof rawCtx.createBufferSource === 'function') {
-                const buf = rawCtx.createBuffer(1, 1, 22050);
+            if (Tone.context.state !== 'running') {
+                const sp = Tone.start();
+                if (sp && typeof sp.catch === 'function') sp.catch(() => {});
+            }
+            if (rawCtx && !iosAudioUnlocked && typeof rawCtx.createBuffer === 'function' && typeof rawCtx.createBufferSource === 'function') {
+                const buf = rawCtx.createBuffer(1, 1, rawCtx.sampleRate || 44100);
                 const src = rawCtx.createBufferSource();
                 src.buffer = buf;
                 src.connect(rawCtx.destination);
                 src.start(0);
+                iosAudioUnlocked = true;
             }
         }
     } catch (_) { /* ignore */ }
 }
 
 function ensureAudioUnlocked() {
-    unlockIOSAudioSessionSync();
-    try {
-        if (typeof Tone !== 'undefined' && Tone.context) {
-            const rawCtx = Tone.context.rawContext || Tone.context._context;
-            if (Tone.context.state !== 'running' || (rawCtx && rawCtx.state !== 'running')) {
-                Tone.start().catch(() => {});
-                if (typeof Tone.context.resume === 'function') {
-                    Tone.context.resume().catch(() => {});
-                }
-                if (rawCtx && typeof rawCtx.resume === 'function') {
-                    rawCtx.resume().catch(() => {});
-                }
-            }
-        }
-    } catch (_) { /* ignore */ }
+    const rawCtx = (typeof Tone !== 'undefined' && Tone.context)
+        ? (Tone.context.rawContext || Tone.context._context || Tone.context)
+        : null;
+    const needsUnlock = !iosAudioUnlocked || !rawCtx || rawCtx.state !== 'running' || (Tone.context && Tone.context.state !== 'running');
+    if (needsUnlock) {
+        unlockIOSAudioSessionSync();
+    }
 }
 
-// Global capture-phase gesture unlock for iPhone / iPad / Android (re-arms if iOS interrupts audio!)
+// Global capture-phase gesture unlock for iPhone / iPad / Android (NEVER deadlocks on touchstart!)
 if (typeof document !== 'undefined') {
     const onFirstUserGesture = () => {
-        unlockIOSAudioSessionSync();
-        if (!isAudioReady) {
-            initAudio().catch(() => {});
-        } else {
-            ensureAudioUnlocked();
-        }
+        ensureAudioUnlocked();
     };
     ['touchstart', 'touchend', 'pointerdown', 'click'].forEach(evt => {
         document.addEventListener(evt, onFirstUserGesture, { capture: true, passive: true });
@@ -244,6 +242,14 @@ if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
             iosAudioUnlocked = false;
+            try {
+                if (typeof Tone !== 'undefined' && Tone.context) {
+                    const rawCtx = Tone.context.rawContext || Tone.context._context;
+                    if (rawCtx && rawCtx.state !== 'running') {
+                        rawCtx.resume().catch(() => {});
+                    }
+                }
+            } catch (_) { /* ignore */ }
         }
     });
 }
@@ -291,127 +297,134 @@ function triggerCompChord(notes, duration, time, velocity = 0.30) {
     } catch (_) { /* ignore past-time scheduling race */ }
 }
 
-function initAudio() {
-    unlockIOSAudioSessionSync();
-    if (isAudioReady) {
-        ensureAudioUnlocked();
-        return Promise.resolve();
-    }
-    if (initAudioPromise) return initAudioPromise;
-    initAudioPromise = Tone.start().then(() => {
-        if (isAudioReady) return;
-        isAudioReady = true;
-        initAudioPromise = null;
+function buildAudioGraphSync() {
+    if (isAudioReady) return;
+    isAudioReady = true;
 
-        const mobile = isMobileAudioDevice();
+    const mobile = isMobileAudioDevice();
 
-        // Tight, clean lookAhead on both mobile and desktop (and NEVER clamp scheduled times against Tone.now()!)
-        try {
-            if (Tone.context) {
-                Tone.context.lookAhead = mobile ? 0.08 : 0.05;
-                Tone.context.updateInterval = mobile ? 0.03 : 0.025;
-            }
-        } catch (_) { /* ignore */ }
-
-        const bus = getMasterBus();
-
-        // Load studio-sampled Salamander Grand Piano (7 lightweight anchor samples on mobile, full 18 on desktop!)
-        initSalamanderPiano(bus);
-
-        // Clean Lead Synth chain (warm & instant on mobile, Chorus on desktop)
-        const leadDest = mobile
-            ? bus
-            : new Tone.Chorus({ frequency: 2.2, delayTime: 2.8, depth: 0.25, wet: 0.22 }).connect(bus).start();
-        const leadFilter = new Tone.Filter({ frequency: 2600, type: 'lowpass', Q: 0.8 }).connect(leadDest);
-        const synthOpts = {
-            volume: mobile ? -4 : -6,
-            oscillator: { type: mobile ? 'triangle' : 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
-            envelope: { attack: 0.008, decay: 0.55, sustain: 0.22, release: mobile ? 0.45 : 1.05 }
-        };
-        synth = new Tone.PolySynth(Tone.Synth, synthOpts).connect(leadFilter);
-        synth.maxPolyphony = mobile ? 10 : 24;
-
-        // Clean Jazz Comping fallback (high-passed at 240 Hz so piano NEVER muddies the bass!)
-        const chordHP = new Tone.Filter(240, 'highpass').connect(bus);
-        const chordFilter = new Tone.Filter(1900, 'lowpass').connect(chordHP);
-        chordSynth = new Tone.PolySynth(Tone.Synth, {
-            volume: mobile ? -13 : -17,
-            oscillator: { type: 'triangle' },
-            envelope: { attack: 0.012, decay: 0.35, sustain: 0.16, release: mobile ? 0.35 : 0.6 }
-        }).connect(chordFilter);
-        chordSynth.maxPolyphony = mobile ? 8 : 16;
-
-        // Clean, Click-Free Acoustic Upright Bass routed to DRY bus (pure sine on mobile = zero speaker buzz!)
-        const dry = getDryBus();
-        const bassFilter = new Tone.Filter({ frequency: 380, type: 'lowpass', Q: 0.7 }).connect(dry);
-        bassSynth = new Tone.PolySynth(Tone.Synth, {
-            volume: mobile ? -14 : -9.5,
-            oscillator: { type: mobile ? 'sine' : 'triangle' },
-            envelope: { attack: 0.022, decay: 0.26, sustain: 0.22, release: 0.2 }
-        }).connect(bassFilter);
-        bassSynth.maxPolyphony = 4;
-        bassSubSynth = null;
-
-        metroVolumeNode = new Tone.Volume(mobile ? -10 : -4).connect(getMasterOutput());
-        const metroOpts = {
-            harmonicity: 4,
-            modulationIndex: 1.2,
-            envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.04 }
-        };
-        metroAccent = new Tone.FMSynth({ ...metroOpts, volume: -4 }).connect(metroVolumeNode);
-        metroClick = new Tone.FMSynth({ ...metroOpts, volume: -10 }).connect(metroVolumeNode);
-
-        progressionLoop = new Tone.Loop(time => {
-            const progressionChords = document.querySelectorAll('.progression-chord');
-            if (progressionChords.length > 0) {
-                activeProgressionChordIndex = (activeProgressionChordIndex + 1) % progressionChords.length;
-                const activeEl = progressionChords[activeProgressionChordIndex];
-                const chordRoot = activeEl?.dataset?.root;
-                const chordType = activeEl?.dataset?.chordType || 'maj7';
-
-                if (chordRoot && CHORD_FORMULAS[chordType]) {
-                    const chordTones = CHORD_FORMULAS[chordType].intervals.map(i =>
-                        getNoteWithOctave(getMidiFromNoteName(chordRoot + '3') + i, [])
-                    );
-                    const deepBass = getDeepBassNote(chordRoot);
-                    bassSynth.triggerAttackRelease(deepBass, '2n', time);
-                    if (bassSubSynth) bassSubSynth.triggerAttackRelease(deepBass, '2n', time);
-                    triggerCompChord(chordTones, '2n', time, 0.4);
-                }
-
-                Tone.Draw.schedule(() => {
-                    progressionChords.forEach((c, i) => c.classList.toggle('active', i === activeProgressionChordIndex));
-                    renderActiveApproachCard();
-                    if (typeof refreshAllNotationViews === 'function') refreshAllNotationViews();
-
-                    const playPattern = document.getElementById('play-along-pattern-toggle')?.checked;
-                    if (playPattern && !isPlaying) {
-                        if (document.getElementById('tab-scales')?.classList.contains('active')) {
-                            document.getElementById('play-chord-scale-btn')?.click();
-                        } else if (document.getElementById('tab-chord-tones')?.classList.contains('active')) {
-                            document.getElementById('play-chord-tones-btn')?.click();
-                        } else if (document.getElementById('tab-lab')?.classList.contains('active')) {
-                            const activeTargetBtn = document.querySelector('#approach-card-container .target-button.active-target')
-                                || document.querySelector('#approach-card-container .target-button');
-                            if (activeTargetBtn) activeTargetBtn.click();
-                        }
-                    }
-                }, time);
-            }
-        }, '1m');
-
-        Tone.Transport.bpm.value = parseInt(document.getElementById('tempo-slider').value, 10) || 120;
-        changeSynth(document.getElementById('synth-sound').value);
-
-        const audioStatus = document.getElementById('audio-status');
-        if (audioStatus) {
-            audioStatus.textContent = '✓ Audio activado (Piano de Cola + Contrabajo)';
-            audioStatus.classList.add('audio-ready');
+    // Tight, clean lookAhead on both mobile and desktop (and NEVER clamp scheduled times against Tone.now()!)
+    try {
+        if (Tone.context) {
+            Tone.context.lookAhead = mobile ? 0.08 : 0.05;
+            Tone.context.updateInterval = mobile ? 0.03 : 0.025;
         }
-    }).catch(() => {
-        initAudioPromise = null;
-    });
-    return initAudioPromise;
+    } catch (_) { /* ignore */ }
+
+    const bus = getMasterBus();
+
+    // Load studio-sampled Salamander Grand Piano (7 lightweight anchor samples on mobile, full 18 on desktop!)
+    initSalamanderPiano(bus);
+
+    // Clean Lead Synth chain (warm & instant on mobile, Chorus on desktop)
+    const leadDest = mobile
+        ? bus
+        : new Tone.Chorus({ frequency: 2.2, delayTime: 2.8, depth: 0.25, wet: 0.22 }).connect(bus).start();
+    const leadFilter = new Tone.Filter({ frequency: 2600, type: 'lowpass', Q: 0.8 }).connect(leadDest);
+    const synthOpts = {
+        volume: mobile ? -3 : -6,
+        oscillator: { type: mobile ? 'triangle' : 'fmsine', modulationIndex: 1.6, harmonicity: 3 },
+        envelope: { attack: 0.008, decay: 0.55, sustain: 0.22, release: mobile ? 0.45 : 1.05 }
+    };
+    synth = new Tone.PolySynth(Tone.Synth, synthOpts).connect(leadFilter);
+    synth.maxPolyphony = mobile ? 10 : 24;
+
+    // Clean Jazz Comping fallback (high-passed at 240 Hz so piano NEVER muddies the bass!)
+    const chordHP = new Tone.Filter(240, 'highpass').connect(bus);
+    const chordFilter = new Tone.Filter(1900, 'lowpass').connect(chordHP);
+    chordSynth = new Tone.PolySynth(Tone.Synth, {
+        volume: mobile ? -12 : -17,
+        oscillator: { type: 'triangle' },
+        envelope: { attack: 0.012, decay: 0.35, sustain: 0.16, release: mobile ? 0.35 : 0.6 }
+    }).connect(chordFilter);
+    chordSynth.maxPolyphony = mobile ? 8 : 16;
+
+    // Clean, Click-Free Acoustic Upright Bass routed to DRY bus (pure sine on mobile = zero speaker buzz!)
+    const dry = getDryBus();
+    const bassFilter = new Tone.Filter({ frequency: 380, type: 'lowpass', Q: 0.7 }).connect(dry);
+    bassSynth = new Tone.PolySynth(Tone.Synth, {
+        volume: mobile ? -12 : -9.5,
+        oscillator: { type: mobile ? 'sine' : 'triangle' },
+        envelope: { attack: 0.022, decay: 0.26, sustain: 0.22, release: 0.2 }
+    }).connect(bassFilter);
+    bassSynth.maxPolyphony = 4;
+    bassSubSynth = null;
+
+    metroVolumeNode = new Tone.Volume(mobile ? -8 : -4).connect(getMasterOutput());
+    const metroOpts = {
+        harmonicity: 4,
+        modulationIndex: 1.2,
+        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.04 }
+    };
+    metroAccent = new Tone.FMSynth({ ...metroOpts, volume: -4 }).connect(metroVolumeNode);
+    metroClick = new Tone.FMSynth({ ...metroOpts, volume: -10 }).connect(metroVolumeNode);
+
+    progressionLoop = new Tone.Loop(time => {
+        const progressionChords = document.querySelectorAll('.progression-chord');
+        if (progressionChords.length > 0) {
+            activeProgressionChordIndex = (activeProgressionChordIndex + 1) % progressionChords.length;
+            const activeEl = progressionChords[activeProgressionChordIndex];
+            const chordRoot = activeEl?.dataset?.root;
+            const chordType = activeEl?.dataset?.chordType || 'maj7';
+
+            if (chordRoot && CHORD_FORMULAS[chordType]) {
+                const chordTones = CHORD_FORMULAS[chordType].intervals.map(i =>
+                    getNoteWithOctave(getMidiFromNoteName(chordRoot + '3') + i, [])
+                );
+                const deepBass = getDeepBassNote(chordRoot);
+                bassSynth.triggerAttackRelease(deepBass, '2n', time);
+                if (bassSubSynth) bassSubSynth.triggerAttackRelease(deepBass, '2n', time);
+                triggerCompChord(chordTones, '2n', time, 0.4);
+            }
+
+            Tone.Draw.schedule(() => {
+                progressionChords.forEach((c, i) => c.classList.toggle('active', i === activeProgressionChordIndex));
+                renderActiveApproachCard();
+                if (typeof refreshAllNotationViews === 'function') refreshAllNotationViews();
+
+                const playPattern = document.getElementById('play-along-pattern-toggle')?.checked;
+                if (playPattern && !isPlaying) {
+                    if (document.getElementById('tab-scales')?.classList.contains('active')) {
+                        document.getElementById('play-chord-scale-btn')?.click();
+                    } else if (document.getElementById('tab-chord-tones')?.classList.contains('active')) {
+                        document.getElementById('play-chord-tones-btn')?.click();
+                    } else if (document.getElementById('tab-lab')?.classList.contains('active')) {
+                        const activeTargetBtn = document.querySelector('#approach-card-container .target-button.active-target')
+                            || document.querySelector('#approach-card-container .target-button');
+                        if (activeTargetBtn) activeTargetBtn.click();
+                    } else if (document.getElementById('tab-blues')?.classList.contains('active')) {
+                        document.getElementById('play-blues-res-btn')?.click();
+                    }
+                }
+            }, time);
+        }
+    }, '1m');
+
+    Tone.Transport.bpm.value = parseInt(document.getElementById('tempo-slider')?.value, 10) || 120;
+    changeSynth(document.getElementById('synth-sound')?.value || 'piano');
+
+    const audioStatus = document.getElementById('audio-status');
+    if (audioStatus) {
+        audioStatus.textContent = '✓ Audio activado (Piano de Cola + Contrabajo)';
+        audioStatus.classList.add('audio-ready');
+    }
+}
+
+async function initAudio() {
+    // 1) Synchronous iOS unlock BEFORE any await (never deadlocks on touchstart!)
+    unlockIOSAudioSessionSync();
+    // 2) Build audio graph synchronously so synths exist immediately on every tap
+    buildAudioGraphSync();
+    // 3) Explicitly resume raw Web AudioContext & Tone.start() with a non-blocking safety timeout
+    try {
+        const rawCtx = Tone.context && (Tone.context.rawContext || Tone.context._context);
+        if (rawCtx && rawCtx.state !== 'running') {
+            await Promise.race([rawCtx.resume().catch(() => {}), new Promise(r => setTimeout(r, 250))]);
+        }
+        if (Tone.context && Tone.context.state !== 'running') {
+            await Promise.race([Tone.start().catch(() => {}), new Promise(r => setTimeout(r, 250))]);
+        }
+    } catch (_) { /* ignore */ }
 }
 
 function changeSynth(soundType) {
@@ -436,7 +449,7 @@ function changeSynth(soundType) {
         }
     };
     synth.set(opts[soundType] || opts.piano);
-    synth.volume.value = mobile ? -10 : -6;
+    synth.volume.value = mobile ? -3 : -6;
 }
 
 /**
@@ -563,7 +576,9 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
                 }
 
                 Tone.Draw.schedule(() => {
-                    const liveCard = document.querySelector('#approach-card-container .card') || card;
+                    const liveCard = (card && card.isConnected)
+                        ? card
+                        : (document.querySelector('#approach-card-container .card') || card);
                     const livePiano = liveCard?.querySelector('.piano-container') || pianoContainer;
                     const liveNotation = liveCard?.querySelector('.notation-svg-wrapper') || notationContainer;
                     const liveDisplay = liveCard?.querySelector('.note-display') || noteDisplay;

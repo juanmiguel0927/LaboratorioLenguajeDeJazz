@@ -1,7 +1,7 @@
 // --- BLUES RESOLUTIONS MODULE (11 OFFICIAL RESOLUTIONS: 7 MAJOR + 4 MINOR · BEATS 1, 2, 3 & 4) ---
 // Applies all 11 authentic Blues Resolutions with their exact names & formulas to ANY chord type,
 // landing on the target note in Beat 1, 2, 3 or 4 (automatic 4/4 & anacrusis notation),
-// with unified Piano / Guitar / Requinto visualizers, Guided Plan (11/11) & Repertoire integration!
+// with unified Piano / Guitar / Requinto visualizers, live staff illumination, Guided Plan (11/11) & Repertoire integration!
 
 const BLUES_RESOLUTION_GROUPS = [
     'Resoluciones Mayores (7)',
@@ -142,9 +142,12 @@ function renderBluesResolutionsView() {
     }
 
     const groupItems = BLUES_RESOLUTIONS.filter(r => r.group === selectedBluesGroup);
+    const isGuidedTensionsLocked = typeof guidedActive !== 'undefined' && guidedActive && typeof getLessonTensionConfig === 'function' && !getLessonTensionConfig().allowTensions;
+    if (isGuidedTensionsLocked) includeTensions = false;
+
     const targets = getTargetEntries(harmony.root, harmony.chordKey, harmony.scaleKey, [], includeTensions);
+    if (!targets.length) return;
     if (bluesTargetIndex >= targets.length) bluesTargetIndex = 0;
-    const activeTarget = targets[bluesTargetIndex] || targets[0];
 
     const inst = INSTRUMENT_TRANSPOSITIONS[currentInstrument] || INSTRUMENT_TRANSPOSITIONS.C;
     const transposedRoot = transposeChordRoot(harmony.root, inst.semitones);
@@ -152,19 +155,15 @@ function renderBluesResolutionsView() {
     const writtenScale = buildScale(transposedRoot, scaleFormula.intervals, 4);
     const chordSym = CHORD_FORMULAS[harmony.chordKey]?.symbol || '7';
     const chordLabel = formatChordName(transposedRoot, chordSym, noteNamingMode);
-
-    const concertSeq = buildBluesResolutionSequence(activeDef.id, activeTarget.note, harmony.root, harmony.scaleKey);
-    const writtenAll = transposeSequenceForInstrument([...concertSeq, activeTarget.note], currentInstrument, writtenScale, transposedRoot);
-    const writtenApproach = writtenAll.slice(0, -1);
-    const writtenTarget = writtenAll[writtenAll.length - 1];
     const scaleConcertNotes = buildScale(harmony.root, scaleFormula.intervals, 4);
 
     container.innerHTML = `
-        <section class="theme-panel rounded-xl p-3 sm:p-4 space-y-3">
+        <!-- Selector superior de Familia y Resolución Blues (mismo estilo que Aproximaciones; se oculta en Fullscreen Móvil y Modo Guiado) -->
+        <section class="theme-panel rounded-xl p-3.5 sm:p-5 space-y-3 free-only-selector">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base sm:text-lg font-extrabold theme-heading">🎷 Resoluciones Blues (7 Mayores · 4 Menores)</h2>
-                    <p class="text-xs theme-muted">Aplica cualquier resolución blues sobre <strong>${chordLabel}</strong> llegando a la nota objetivo en el <strong>Tiempo 1, 2, 3 o 4</strong>.</p>
+                    <h2 class="text-base sm:text-xl font-bold theme-heading">🎷 Resoluciones Blues</h2>
+                    <p class="text-xs sm:text-sm theme-muted">Aplica las 11 resoluciones blues sobre <strong>${chordLabel}</strong> llegando al <strong>Tiempo 1, 2, 3 o 4</strong>.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                     ${BLUES_RESOLUTION_GROUPS.map(g => `
@@ -173,113 +172,205 @@ function renderBluesResolutionsView() {
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <div class="combination-strip">
                 ${groupItems.map(item => `
-                    <button type="button" class="text-left p-2.5 rounded-xl border transition-all ${item.id === activeDef.id ? 'border-amber-500 bg-amber-500/15 shadow-sm' : 'theme-border hover:border-amber-500/50'}" data-blues-res="${item.id}">
-                        <div class="text-xs font-extrabold theme-heading leading-snug">${item.name}</div>
-                        <div class="text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400 mt-0.5">Fórmula: ${item.formula}</div>
-                    </button>
+                    <div>
+                        <button type="button" class="pill-toggle-btn text-xs sm:text-sm ${item.id === activeDef.id ? 'active' : ''}" data-blues-res="${item.id}">
+                            ${item.name} · <span class="font-mono opacity-90">${item.formula}</span>
+                        </button>
+                    </div>
                 `).join('')}
             </div>
         </section>
 
-        <section id="blues-active-card" class="approach-card theme-panel rounded-xl p-3 sm:p-5 space-y-3" data-chord-type="${harmony.chordKey}">
-            <div class="flex flex-wrap items-start justify-between gap-2 border-b theme-border pb-2.5">
+        <!-- Tarjeta Principal idéntica en apariencia y estilo a Aproximaciones / Escalas / Tonos -->
+        <div id="blues-active-card" class="card theme-panel rounded-xl p-3.5 sm:p-5 flex flex-col gap-3.5 w-full" data-chord-type="${harmony.chordKey}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 class="text-base sm:text-lg font-extrabold theme-heading">${activeDef.name}</h3>
-                    <p class="text-xs theme-muted mt-0.5">
+                    <p class="text-base sm:text-xl font-bold theme-heading leading-snug">${activeDef.name}</p>
+                    <p class="text-xs sm:text-sm theme-muted mt-0.5">
                         <span class="font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/15 theme-heading mr-1.5">Fórmula: ${activeDef.formula}</span>
                         ${activeDef.desc}
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" id="play-blues-res-btn" class="btn btn-primary btn-compact">▶️ Escuchar Resolución</button>
+                    <button type="button" id="play-blues-res-btn" class="btn btn-primary btn-compact secondary-play-btn">▶️ Escuchar</button>
+                    ${isGuidedTensionsLocked ? '' : `
+                        <button id="blues-toggle-tensions-btn" type="button" class="pill-toggle-btn ${includeTensions ? 'active' : ''}">
+                            + Tensiones (9, 11, 13)
+                        </button>
+                    `}
+                    <button id="blues-toggle-notation-btn" type="button" class="btn btn-secondary btn-compact ${showNotation ? 'active-toggle' : ''}">
+                        🎼 ${showNotation ? 'Ocultar' : 'Partitura'}
+                    </button>
                 </div>
             </div>
 
-            <!-- Selector de Nota Objetivo (T1, T3, T5, T7 + Tensiones) -->
-            <div class="flex flex-wrap items-center justify-center gap-1.5">
-                ${targets.map((t, idx) => {
-                    const dispNote = formatNoteName(transposeSequenceForInstrument([t.note], currentInstrument, writtenScale, transposedRoot)[0], noteNamingMode, false);
-                    return `
-                        <button type="button" class="target-button ${idx === bluesTargetIndex ? 'active-target' : ''}" data-blues-target="${idx}">
-                            ${t.degreeLabel} (${dispNote})
-                        </button>
-                    `;
-                }).join('')}
-            </div>
+            <!-- Botones de Nota Objetivo (idénticos a Aproximaciones) -->
+            <div class="target-buttons-container flex flex-wrap gap-1.5 sm:gap-2 justify-center"></div>
 
-            <!-- Controles de Tiempo Objetivo (1, 2, 3, 4), Contratiempo (&) y Rotación 3/4 -->
-            <div class="notation-panel space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- Panel de Partitura (idéntico a Aproximaciones) -->
+            <div id="notation-panel" class="notation-panel ${showNotation ? '' : 'hidden'}">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-xs font-bold theme-muted">Tiempo (${currentTimeSignature}):</span>
-                        ${[1, 2, 3, 4].map(b => `
-                            <button type="button" class="beat-btn ${selectedTargetBeat === b ? 'active' : ''}" data-blues-beat="${b}">${b}</button>
-                        `).join('')}
+                        <span class="text-xs font-semibold theme-muted mr-1">Tiempo (4/4):</span>
+                        <div class="flex gap-1" id="blues-beat-selector-group">
+                            ${[1, 2, 3, 4].map(b => `
+                                <button type="button" class="beat-btn ${selectedTargetBeat === b ? 'active' : ''}" data-blues-beat="${b}">
+                                    ${b}${isOffBeatTarget ? '&' : ''}
+                                </button>
+                            `).join('')}
+                        </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" id="blues-offbeat-btn" class="pill-toggle-btn text-xs ${isOffBeatTarget ? 'active' : ''}">
-                            ${isOffBeatTarget ? '🎯 Contratiempo (&)' : '🎯 A tiempo'}
+                        <button id="blues-offbeat-btn" type="button" class="pill-toggle-btn ${isOffBeatTarget ? 'active' : ''}" title="Resolver a contratiempo con ligadura">
+                            ${isOffBeatTarget ? '⚡ Contratiempo (&)' : '🎯 A tiempo'}
                         </button>
-                        <button type="button" id="blues-rot34-btn" class="pill-toggle-btn text-xs ${autoRotate3Over4 ? 'active' : ''}">
+                        <button id="blues-rot34-btn" type="button" class="pill-toggle-btn ${autoRotate3Over4 ? 'active' : ''}" title="Rotar tiempos 1 → 4 → 3 → 2 (Ejercicio 3/4 sobre 4/4)">
                             🔄 3/4
                         </button>
-                        <span class="text-xs font-bold px-2 py-0.5 rounded-full border theme-border theme-muted">${inst.short}</span>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border theme-border theme-muted">${inst.short}</span>
                     </div>
                 </div>
-                <div id="blues-notation-wrapper" class="notation-svg-wrapper"></div>
+
+                <div class="notation-svg-wrapper"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-[11px] sm:text-xs theme-muted">
+                    <span id="notation-rhythm-hint"></span>
+                    <div class="flex items-center gap-3">
+                        <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full notation-legend-approach"></span> Resolución Blues</span>
+                        <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full notation-legend-target"></span> Objetivo (<span id="blues-legend-beat-num">${selectedTargetBeat}${isOffBeatTarget ? '&' : ''}</span>)</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="note-display text-center py-2 px-3 rounded-lg border theme-border text-sm font-bold theme-heading">
-                ${writtenApproach.map((n, i) => `<span class="text-sky-600 dark:text-sky-400 mr-1.5">${formatNoteName(n, noteNamingMode, false)}<sub class="text-[10px] opacity-75 ml-0.5">${activeDef.formulaArr[i] || ''}</sub></span>`).join('')}
-                <span class="text-amber-600 dark:text-amber-400">→ ${formatNoteName(writtenTarget, noteNamingMode, false)} (${activeTarget.degreeLabel})</span>
-            </div>
+            <div class="note-display"><span class="theme-subtle text-sm sm:text-base">Toca una nota objetivo (T1, T3, T5, T7)...</span></div>
 
-            <!-- Visualizador Unificado: Piano Interactivo + Mástil de Guitarra / Requinto -->
+            <!-- Visualizador Unificado idéntico a todas las demás pestañas (Piano + Guitarra + Requinto + Ambos) -->
             <div class="piano-container"></div>
-        </section>
+        </div>
     `;
 
-    const notationWrapper = container.querySelector('#blues-notation-wrapper');
-    if (notationWrapper && typeof renderNotationSVG === 'function') {
-        renderNotationSVG(notationWrapper, {
-            approachNotes: writtenApproach,
-            targetNote: writtenTarget,
-            targetBeat: selectedTargetBeat,
-            offBeat: isOffBeatTarget,
-            chordLabel,
-            targetDegreeLabel: activeTarget.degreeLabel,
-            clef: inst.clef,
-            namingMode: noteNamingMode,
-            showNoteLabels: true
-        });
+    const cardEl = container.querySelector('#blues-active-card');
+    if (typeof createPiano === 'function') {
+        createPiano(cardEl.querySelector('.piano-container'));
     }
 
-    const cardEl = container.querySelector('#blues-active-card');
-    if (cardEl && typeof renderUnifiedVisualizer === 'function') {
-        renderUnifiedVisualizer(cardEl, {
-            rootNote: harmony.root,
-            chordType: harmony.chordKey,
-            scaleKey: harmony.scaleKey,
-            scaleNotes: scaleConcertNotes,
-            highlightNotes: [...concertSeq, activeTarget.note],
-            targetNote: activeTarget.note
-        });
-    }
+    const getActiveBluesData = () => {
+        const activeTarget = targets[bluesTargetIndex] || targets[0];
+        const concertSeq = buildBluesResolutionSequence(activeDef.id, activeTarget.note, harmony.root, harmony.scaleKey);
+        const writtenAll = transposeSequenceForInstrument([...concertSeq, activeTarget.note], currentInstrument, writtenScale, transposedRoot);
+        return {
+            activeTarget,
+            concertSeq,
+            writtenApproach: writtenAll.slice(0, -1),
+            writtenTarget: writtenAll[writtenAll.length - 1]
+        };
+    };
+
+    const refreshBluesNotationAndVisuals = () => {
+        const { activeTarget, concertSeq, writtenApproach, writtenTarget } = getActiveBluesData();
+        const svgWrapper = cardEl.querySelector('.notation-svg-wrapper');
+
+        if (svgWrapper && showNotation && typeof renderNotationSVG === 'function') {
+            renderNotationSVG(svgWrapper, {
+                approachNotes: writtenApproach,
+                targetNote: writtenTarget,
+                targetBeat: selectedTargetBeat,
+                offBeat: isOffBeatTarget,
+                chordLabel,
+                targetDegreeLabel: activeTarget.degreeLabel,
+                clef: inst.clef,
+                namingMode: noteNamingMode,
+                showNoteLabels: true
+            });
+
+            if (typeof buildRhythmicMeasures === 'function') {
+                const layout = buildRhythmicMeasures(writtenApproach, writtenTarget, selectedTargetBeat, isOffBeatTarget);
+                const hintEl = cardEl.querySelector('#notation-rhythm-hint');
+                if (hintEl) {
+                    const beatTxt = `${selectedTargetBeat}${isOffBeatTarget ? '& (contratiempo)' : ''}`;
+                    hintEl.textContent = layout.hasPickup
+                        ? `Anacrusa → resuelve en Tiempo ${beatTxt}`
+                        : `Compás completo → resuelve en Tiempo ${beatTxt}`;
+                }
+            }
+        }
+
+        const displayEl = cardEl.querySelector('.note-display');
+        if (displayEl) {
+            displayEl.innerHTML =
+                writtenApproach.map((n, idx) =>
+                    `<span class="note-approach">${formatNoteName(n, noteNamingMode, false)}<sub class="text-[10px] opacity-75 ml-0.5">${activeDef.formulaArr[idx] || ''}</sub></span>`
+                ).join(' ') +
+                ` <span class="font-bold">${formatNoteName(writtenTarget, noteNamingMode, false)} (${activeTarget.degreeLabel})</span>`;
+        }
+
+        if (typeof mountInstrumentVisualizer === 'function') {
+            const formulaDegrees = activeDef.formulaArr.slice(0, -1);
+            mountInstrumentVisualizer(cardEl, {
+                concertNotes: [...concertSeq, activeTarget.note],
+                scaleNotes: scaleConcertNotes,
+                degreeLabels: [...formulaDegrees, activeTarget.degreeLabel || 'T'],
+                targetNotes: [activeTarget.note]
+            });
+        }
+    };
+
+    cardEl._refreshNotation = refreshBluesNotationAndVisuals;
 
     const triggerPlayBlues = async () => {
+        const { activeTarget, concertSeq } = getActiveBluesData();
         if (!isAudioReady && typeof initializeAudio === 'function') await initializeAudio();
         if (typeof playSequence === 'function') {
             await playSequence(concertSeq, activeTarget.note, cardEl, harmony.root, {
                 targetBeat: selectedTargetBeat,
                 offBeat: isOffBeatTarget,
-                syncToMetronome: typeof backingRunning !== 'undefined' && backingRunning
+                namingMode: noteNamingMode
             });
+        }
+        if (autoRotate3Over4 && !forceStopPlayAll && typeof advance3Over4Beat === 'function') {
+            advance3Over4Beat(cardEl);
         }
     };
 
-    container.querySelector('#play-blues-res-btn')?.addEventListener('click', triggerPlayBlues);
+    // Populate Target Buttons (exact same style & interaction as Aproximaciones)
+    const btnContainer = cardEl.querySelector('.target-buttons-container');
+    targets.forEach((entry, idx) => {
+        const button = document.createElement('button');
+        const displayNote = formatNoteName(entry.note, noteNamingMode, false);
+        button.type = 'button';
+        button.textContent = `${entry.degreeLabel} (${displayNote})`;
+        button.className = `target-button text-xs font-semibold py-1.5 px-3 rounded-full transition-all ${idx === bluesTargetIndex ? 'active-target' : ''}`;
+        button.onclick = async () => {
+            bluesTargetIndex = idx;
+            btnContainer.querySelectorAll('.target-button').forEach((b, i) => {
+                b.classList.toggle('active-target', i === bluesTargetIndex);
+            });
+            refreshBluesNotationAndVisuals();
+            await triggerPlayBlues();
+        };
+        btnContainer.appendChild(button);
+    });
+
+    refreshBluesNotationAndVisuals();
+
+    cardEl.querySelector('#play-blues-res-btn')?.addEventListener('click', triggerPlayBlues);
+
+    cardEl.querySelector('#blues-toggle-tensions-btn')?.addEventListener('click', () => {
+        includeTensions = !includeTensions;
+        renderBluesResolutionsView();
+    });
+
+    cardEl.querySelector('#blues-toggle-notation-btn')?.addEventListener('click', () => {
+        showNotation = !showNotation;
+        const panel = cardEl.querySelector('#notation-panel');
+        const toggleBtn = cardEl.querySelector('#blues-toggle-notation-btn');
+        panel?.classList.toggle('hidden', !showNotation);
+        toggleBtn?.classList.toggle('active-toggle', showNotation);
+        if (toggleBtn) toggleBtn.textContent = showNotation ? '🎼 Ocultar' : '🎼 Partitura';
+        if (showNotation) refreshBluesNotationAndVisuals();
+    });
 
     container.querySelectorAll('[data-blues-group]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -299,37 +390,48 @@ function renderBluesResolutionsView() {
             const def = getBluesResolutionById(selectedBluesResId);
             if (def && def.defaultTargetIdx !== undefined) bluesTargetIndex = def.defaultTargetIdx;
             renderBluesResolutionsView();
-            triggerPlayBlues();
+            document.getElementById('play-blues-res-btn')?.click();
         });
     });
 
-    container.querySelectorAll('[data-blues-target]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            bluesTargetIndex = parseInt(btn.dataset.bluesTarget, 10) || 0;
-            renderBluesResolutionsView();
-            triggerPlayBlues();
-        });
-    });
-
-    container.querySelectorAll('[data-blues-beat]').forEach(btn => {
+    cardEl.querySelectorAll('[data-blues-beat]').forEach(btn => {
         btn.addEventListener('click', () => {
             const newBeat = parseInt(btn.dataset.bluesBeat, 10) || 1;
             if (typeof backingRunning !== 'undefined' && backingRunning) {
                 pendingTargetBeat = newBeat;
+                cardEl.querySelectorAll('[data-blues-beat]').forEach(b => {
+                    b.style.outline = parseInt(b.dataset.bluesBeat, 10) === newBeat ? '2px dashed var(--accent-gold)' : '';
+                });
             } else {
                 selectedTargetBeat = newBeat;
+                cardEl.querySelectorAll('[data-blues-beat]').forEach(b => {
+                    b.style.outline = '';
+                    b.classList.toggle('active', parseInt(b.dataset.bluesBeat, 10) === selectedTargetBeat);
+                });
+                const legendBeat = cardEl.querySelector('#blues-legend-beat-num');
+                if (legendBeat) legendBeat.textContent = `${selectedTargetBeat}${isOffBeatTarget ? '&' : ''}`;
+                refreshBluesNotationAndVisuals();
             }
-            renderBluesResolutionsView();
         });
     });
 
-    container.querySelector('#blues-offbeat-btn')?.addEventListener('click', () => {
+    cardEl.querySelector('#blues-offbeat-btn')?.addEventListener('click', () => {
         isOffBeatTarget = !isOffBeatTarget;
-        renderBluesResolutionsView();
+        const offBtn = cardEl.querySelector('#blues-offbeat-btn');
+        if (offBtn) {
+            offBtn.classList.toggle('active', isOffBeatTarget);
+            offBtn.textContent = isOffBeatTarget ? '⚡ Contratiempo (&)' : '🎯 A tiempo';
+        }
+        cardEl.querySelectorAll('[data-blues-beat]').forEach(b => {
+            b.textContent = `${b.dataset.bluesBeat}${isOffBeatTarget ? '&' : ''}`;
+        });
+        const legendBeat = cardEl.querySelector('#blues-legend-beat-num');
+        if (legendBeat) legendBeat.textContent = `${selectedTargetBeat}${isOffBeatTarget ? '&' : ''}`;
+        refreshBluesNotationAndVisuals();
     });
 
-    container.querySelector('#blues-rot34-btn')?.addEventListener('click', () => {
+    cardEl.querySelector('#blues-rot34-btn')?.addEventListener('click', () => {
         autoRotate3Over4 = !autoRotate3Over4;
-        renderBluesResolutionsView();
+        cardEl.querySelector('#blues-rot34-btn')?.classList.toggle('active', autoRotate3Over4);
     });
 }
