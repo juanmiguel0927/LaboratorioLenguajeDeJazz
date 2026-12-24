@@ -65,29 +65,52 @@ function initBackingSynths() {
     backingBass.maxPolyphony = 4;
     backingBassSub = null;
 
-    // Gentle Jazz Kick Drum (softer attack & level on mobile so phone speakers NEVER clip!)
-    backingKick = new Tone.MembraneSynth({
-        volume: mobile ? -28 : -18,
-        pitchDecay: 0.035,
-        octaves: mobile ? 1.5 : 2.8,
-        envelope: { attack: mobile ? 0.012 : 0.004, decay: 0.12, sustain: 0, release: 0.08 }
-    }).connect(dry);
+    if (mobile) {
+        // ZERO NoiseSynth / ZERO MembraneSynth on mobile!
+        // NoiseSynth & MembraneSynth caused the harsh static/crackle bursts heard in mobile Chrome.
+        // Instead use ultra-clean, zero-glitch soft sine percussion (like iReal Pro's clean jazz brush/stick)!
+        backingKick = new Tone.Synth({
+            volume: -22,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.012, decay: 0.08, sustain: 0, release: 0.04 }
+        }).connect(dry);
 
-    // Crisp Jazz Hi-Hat pedal "chick"
-    const hhFilter = new Tone.Filter({ frequency: 8200, type: 'highpass' }).connect(bus);
-    backingHiHat = new Tone.NoiseSynth({
-        volume: mobile ? -30 : -25,
-        noise: { type: 'white' },
-        envelope: { attack: mobile ? 0.008 : 0.002, decay: 0.022, sustain: 0, release: 0.014 }
-    }).connect(hhFilter);
+        backingHiHat = new Tone.Synth({
+            volume: -24,
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.004, decay: 0.022, sustain: 0, release: 0.01 }
+        }).connect(bus);
 
-    // Silky Bronze Jazz Ride Cymbal
-    const rideFilter = new Tone.Filter({ frequency: 7200, type: 'bandpass', Q: 2.8 }).connect(bus);
-    backingRide = new Tone.NoiseSynth({
-        volume: mobile ? -30 : -25,
-        noise: { type: 'pink' },
-        envelope: { attack: mobile ? 0.008 : 0.002, decay: 0.09, sustain: 0, release: 0.06 }
-    }).connect(rideFilter);
+        backingRide = new Tone.Synth({
+            volume: -26,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.004, decay: 0.032, sustain: 0, release: 0.015 }
+        }).connect(bus);
+    } else {
+        // Gentle Jazz Kick Drum
+        backingKick = new Tone.MembraneSynth({
+            volume: -18,
+            pitchDecay: 0.035,
+            octaves: 2.8,
+            envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.08 }
+        }).connect(dry);
+
+        // Crisp Jazz Hi-Hat pedal "chick"
+        const hhFilter = new Tone.Filter({ frequency: 8200, type: 'highpass' }).connect(bus);
+        backingHiHat = new Tone.NoiseSynth({
+            volume: -25,
+            noise: { type: 'white' },
+            envelope: { attack: 0.002, decay: 0.024, sustain: 0, release: 0.014 }
+        }).connect(hhFilter);
+
+        // Silky Bronze Jazz Ride Cymbal
+        const rideFilter = new Tone.Filter({ frequency: 7200, type: 'bandpass', Q: 2.8 }).connect(bus);
+        backingRide = new Tone.NoiseSynth({
+            volume: -25,
+            noise: { type: 'pink' },
+            envelope: { attack: 0.002, decay: 0.10, sustain: 0, release: 0.06 }
+        }).connect(rideFilter);
+    }
 
     // Woody Bossa Rimshot Clave
     const rimFilter = new Tone.Filter({ frequency: 900, type: 'bandpass', Q: 2.5 }).connect(bus);
@@ -187,6 +210,39 @@ function getWalkingBassNote(bar, nextBar, beatIdx) {
     if (nextRootMidi >= 43) nextRootMidi -= 12;
     const approachMidi = nextRootMidi > rootMidi + 4 ? (nextRootMidi - 1) : (nextRootMidi + 1);
     return getNoteWithOctave(approachMidi, []);
+}
+
+function triggerDrumRide(t, vel = 0.7) {
+    if (!backingRide) return;
+    try {
+        const safeT = Math.max(Tone.now() + 0.006, t + 0.006);
+        if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
+            backingRide.triggerAttackRelease('E6', '32n', safeT, vel * 0.55);
+        } else {
+            backingRide.triggerAttackRelease('16n', safeT, vel);
+        }
+    } catch (_) { /* ignore */ }
+}
+
+function triggerDrumHiHat(t, vel = 0.8) {
+    if (!backingHiHat) return;
+    try {
+        const safeT = Math.max(Tone.now() + 0.006, t + 0.006);
+        if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
+            backingHiHat.triggerAttackRelease('B5', '32n', safeT, vel * 0.6);
+        } else {
+            backingHiHat.triggerAttackRelease('16n', safeT, vel);
+        }
+    } catch (_) { /* ignore */ }
+}
+
+function triggerDrumKick(t, vel = 0.35) {
+    if (!backingKick) return;
+    try {
+        const safeT = Math.max(Tone.now() + 0.005, t + 0.005);
+        const pitch = (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) ? 'G2' : 'C1';
+        backingKick.triggerAttackRelease(pitch, '16n', safeT, vel);
+    } catch (_) { /* ignore */ }
 }
 
 function playDeepBackingBass(note, dur, t) {
@@ -437,40 +493,40 @@ function triggerBackingStep(time) {
     if (backingLayers.drums) {
         if (backingStyle === 'bossa') {
             // Light shaker/hi-hat every 8th
-            if (backingHiHat) backingHiHat.triggerAttackRelease('32n', t, step % 2 === 0 ? 0.55 : 0.3);
+            triggerDrumHiHat(t, step % 2 === 0 ? 0.55 : 0.3);
             // Bossa kick: 1 (0), 2& (3), 3 (4), 4& (7)
-            if (backingKick && (step === 0 || step === 3 || step === 4 || step === 7)) {
-                backingKick.triggerAttackRelease('C1', '16n', t, 0.7);
+            if (step === 0 || step === 3 || step === 4 || step === 7) {
+                triggerDrumKick(t, 0.55);
             }
             // Bossa rimshot clave: 1 (0), 2& (3), 4 (6)
             if (backingRim && (step === 0 || step === 3 || step === 6)) {
-                backingRim.triggerAttackRelease('G4', '32n', t, 0.55);
+                try { backingRim.triggerAttackRelease('G4', '32n', Math.max(Tone.now() + 0.006, t + 0.006), 0.45); } catch (_) {}
             }
         } else if (isWaltz) {
             // 3/4 Jazz Waltz Ride: 1 (0), 2 (2), 2& (3), 3 (4)
-            if (backingRide && (step === 0 || step === 2 || step === 3 || step === 4)) {
-                backingRide.triggerAttackRelease('16n', t, step === 0 ? 0.8 : 0.55);
+            if (step === 0 || step === 2 || step === 3 || step === 4) {
+                triggerDrumRide(t, step === 0 ? 0.8 : 0.55);
             }
             // Hi-hat chick on beat 2
-            if (backingHiHat && step === 2) {
-                backingHiHat.triggerAttackRelease('16n', t, 0.75);
+            if (step === 2) {
+                triggerDrumHiHat(t, 0.75);
             }
-            if (backingKick && step === 0) {
-                backingKick.triggerAttackRelease('C1', '16n', t, 0.5);
+            if (step === 0) {
+                triggerDrumKick(t, 0.5);
             }
         } else {
             // Swing Ride Pattern: 1 (0), 2 (2), 2& (3), 3 (4), 4 (6), 4& (7)
-            if (backingRide && (step === 0 || step === 2 || step === 3 || step === 4 || step === 6 || step === 7)) {
+            if (step === 0 || step === 2 || step === 3 || step === 4 || step === 6 || step === 7) {
                 const vel = (step === 2 || step === 6) ? 0.85 : (step === 0 || step === 4 ? 0.7 : 0.5);
-                backingRide.triggerAttackRelease('16n', t, vel);
+                triggerDrumRide(t, vel);
             }
             // Crisp Hi-Hat pedal "chick" on beats 2 & 4
-            if (backingHiHat && (step === 2 || step === 6)) {
-                backingHiHat.triggerAttackRelease('16n', t, 0.85);
+            if (step === 2 || step === 6) {
+                triggerDrumHiHat(t, 0.85);
             }
             // Feathered jazz kick on beats 1 & 3
-            if (backingKick && (step === 0 || step === 4)) {
-                backingKick.triggerAttackRelease('C1', '16n', t, 0.35);
+            if (step === 0 || step === 4) {
+                triggerDrumKick(t, 0.35);
             }
         }
     }

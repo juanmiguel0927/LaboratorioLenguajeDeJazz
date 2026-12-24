@@ -1503,21 +1503,21 @@ async function playBebopBars(leadBars, options = {}) {
                 }
                 if (layers.drums) {
                     const swingOff = quarterSec * swingRatio;
-                    if (typeof backingRide !== 'undefined' && backingRide) {
-                        backingRide.triggerAttackRelease('16n', barStart, 0.68);
-                        backingRide.triggerAttackRelease('16n', barStart + quarterSec, 0.78);
-                        backingRide.triggerAttackRelease('16n', barStart + quarterSec + swingOff, 0.5);
-                        backingRide.triggerAttackRelease('16n', barStart + quarterSec * 2, 0.68);
-                        backingRide.triggerAttackRelease('16n', barStart + quarterSec * 3, 0.78);
-                        backingRide.triggerAttackRelease('16n', barStart + quarterSec * 3 + swingOff, 0.5);
+                    if (typeof triggerDrumRide === 'function') {
+                        triggerDrumRide(barStart, 0.68);
+                        triggerDrumRide(barStart + quarterSec, 0.78);
+                        triggerDrumRide(barStart + quarterSec + swingOff, 0.5);
+                        triggerDrumRide(barStart + quarterSec * 2, 0.68);
+                        triggerDrumRide(barStart + quarterSec * 3, 0.78);
+                        triggerDrumRide(barStart + quarterSec * 3 + swingOff, 0.5);
                     }
-                    if (typeof backingHiHat !== 'undefined' && backingHiHat) {
-                        backingHiHat.triggerAttackRelease('16n', barStart + quarterSec, 0.78);
-                        backingHiHat.triggerAttackRelease('16n', barStart + quarterSec * 3, 0.78);
+                    if (typeof triggerDrumHiHat === 'function') {
+                        triggerDrumHiHat(barStart + quarterSec, 0.78);
+                        triggerDrumHiHat(barStart + quarterSec * 3, 0.78);
                     }
-                    if (typeof backingKick !== 'undefined' && backingKick) {
-                        backingKick.triggerAttackRelease('C1', '16n', barStart, 0.32);
-                        backingKick.triggerAttackRelease('C1', '16n', barStart + quarterSec * 2, 0.28);
+                    if (typeof triggerDrumKick === 'function') {
+                        triggerDrumKick(barStart, 0.32);
+                        triggerDrumKick(barStart + quarterSec * 2, 0.28);
                     }
                 }
 

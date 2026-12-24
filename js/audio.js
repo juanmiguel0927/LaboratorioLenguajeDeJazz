@@ -16,10 +16,9 @@ let lastBackingApproachSig = '';
 function getMasterOutput() {
     if (masterOut) return masterOut;
     const mobile = isMobileAudioDevice();
-    // Single shared linear gain stage: eliminates dual-limiter summing (+2 dB clipping)
-    // AND avoids Android Chrome's DynamicsCompressorNode distortion completely!
+    // Single shared linear gain stage: zero DynamicsCompressorNode distortion on Android Chrome!
     if (mobile) {
-        masterOut = new Tone.Gain(0.32).toDestination();
+        masterOut = new Tone.Gain(0.55).toDestination();
         return masterOut;
     }
     const limiter = new Tone.Limiter(-2).toDestination();
@@ -72,8 +71,19 @@ function getDeepBassNote(rootNote) {
 
 function initSalamanderPiano(bus) {
     try {
-        pianoSampler = new Tone.Sampler({
-            urls: {
+        const mobile = isMobileAudioDevice();
+        // On mobile load 6 lightweight anchor samples (~120 KB total) for real acoustic grand piano sound without RAM pressure!
+        const urls = mobile
+            ? {
+                C2: 'C2.mp3',
+                C3: 'C3.mp3',
+                'F#3': 'Fs3.mp3',
+                C4: 'C4.mp3',
+                'F#4': 'Fs4.mp3',
+                C5: 'C5.mp3',
+                C6: 'C6.mp3'
+            }
+            : {
                 A1: 'A1.mp3',
                 C2: 'C2.mp3',
                 'D#2': 'Ds2.mp3',
@@ -92,9 +102,11 @@ function initSalamanderPiano(bus) {
                 'F#5': 'Fs5.mp3',
                 A5: 'A5.mp3',
                 C6: 'C6.mp3'
-            },
-            release: 1.2,
-            volume: -3,
+            };
+        pianoSampler = new Tone.Sampler({
+            urls,
+            release: mobile ? 0.65 : 1.2,
+            volume: mobile ? -4 : -3,
             baseUrl: 'https://tonejs.github.io/audio/salamander/',
             onload: () => {
                 pianoSamplerLoaded = true;
@@ -124,9 +136,9 @@ function triggerLeadNote(note, duration, time, velocity = 0.85) {
     ensureAudioUnlocked();
     const selectedSound = document.getElementById('synth-sound')?.value || 'piano';
     const humanVel = Math.max(0.2, Math.min(1, velocity * (0.96 + Math.random() * 0.08)));
-    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.002, time) : undefined;
+    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.002, time + 0.002) : undefined;
     try {
-        if (pianoSamplerLoaded && pianoSampler && selectedSound === 'piano' && !isMobileAudioDevice()) {
+        if (pianoSamplerLoaded && pianoSampler && selectedSound === 'piano') {
             pianoSampler.triggerAttackRelease(note, duration, safeTime, humanVel);
         } else if (synth) {
             synth.triggerAttackRelease(note, duration, safeTime, humanVel);
@@ -137,10 +149,10 @@ function triggerLeadNote(note, duration, time, velocity = 0.85) {
 function triggerCompChord(notes, duration, time, velocity = 0.30) {
     ensureAudioUnlocked();
     const humanVel = Math.max(0.14, Math.min(0.65, velocity * (0.94 + Math.random() * 0.12)));
-    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.002, time) : undefined;
+    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.004, time + 0.004) : undefined;
     try {
-        if (pianoSamplerLoaded && pianoSampler && !isMobileAudioDevice()) {
-            pianoSampler.triggerAttackRelease(notes, duration, safeTime, humanVel * 0.82);
+        if (pianoSamplerLoaded && pianoSampler) {
+            pianoSampler.triggerAttackRelease(notes, duration, safeTime, humanVel * 0.78);
         } else if (chordSynth) {
             chordSynth.triggerAttackRelease(notes, duration, safeTime, humanVel);
         }
@@ -158,20 +170,18 @@ function initAudio() {
 
         const mobile = isMobileAudioDevice();
 
-        // Mobile Chrome/Safari require >= 100ms lookAhead to prevent audio buffer underruns, crackle & dropped notes!
+        // Generous lookAhead on mobile (150ms) so Android/iOS audio thread NEVER glitches or drops notes!
         try {
             if (Tone.context) {
-                Tone.context.lookAhead = mobile ? 0.12 : 0.05;
+                Tone.context.lookAhead = mobile ? 0.15 : 0.05;
                 Tone.context.updateInterval = mobile ? 0.05 : 0.025;
             }
         } catch (_) { /* ignore */ }
 
         const bus = getMasterBus();
 
-        // Load studio-sampled Salamander Grand Piano on desktop (skip 18 remote MP3s on mobile for instant glitch-free audio!)
-        if (!mobile) {
-            initSalamanderPiano(bus);
-        }
+        // Load studio-sampled Salamander Grand Piano (7 lightweight anchor samples on mobile, full 18 on desktop!)
+        initSalamanderPiano(bus);
 
         // Clean Lead Synth chain (warm & instant on mobile, Chorus on desktop)
         const leadDest = mobile
