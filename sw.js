@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jazz-lab-v38';
+const CACHE_NAME = 'jazz-lab-v39';
 const LOCAL_ASSETS = [
     './',
     './index.html',

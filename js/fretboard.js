@@ -291,6 +291,9 @@ function renderFretboardWidget(container, options = {}) {
         fretHeaders.push(`<div class="fb-fret-num">${f}${inlayMark}</div>`);
     }
 
+    const colMin = fretCount > 6 ? '44px' : '0px';
+    const gridColsCss = `repeat(${fretCount}, minmax(${colMin}, 1fr))`;
+
     const rowsHtml = tuning.strings.map((str, sIdx) => {
         // Optional narrow Open-String gutter OUTSIDE the ivory nut (shows open string ONLY as possible/optional!)
         const openPc = ((str.openMidi % 12) + 12) % 12;
@@ -363,7 +366,7 @@ function renderFretboardWidget(container, options = {}) {
             <div class="fb-row">
                 <div class="fb-string-label">${str.num}ª ${formatNoteName(str.name, namingMode, false)}</div>
                 ${openGutterHtml}
-                <div class="fb-frets-grid ${showOpenGutter ? 'fb-after-nut' : ''}" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
+                <div class="fb-frets-grid ${showOpenGutter ? 'fb-after-nut' : ''}" style="grid-template-columns: ${gridColsCss};">
                     ${cells.join('')}
                 </div>
             </div>
@@ -381,11 +384,11 @@ function renderFretboardWidget(container, options = {}) {
                 </div>
             </div>
             <div class="fb-scroll-wrap">
-                <div class="fb-board">
+                <div class="fb-board ${fretCount > 6 ? 'fb-board-wide' : ''}">
                     <div class="fb-header-row">
                         <div class="fb-string-label">Cda</div>
                         ${showOpenGutter ? '<div class="fb-open-gutter-hdr" title="Cuerda al aire (opcional)">0</div>' : ''}
-                        <div class="fb-frets-grid ${showOpenGutter ? 'fb-after-nut' : ''}" style="grid-template-columns: repeat(${fretCount}, minmax(48px, 1fr));">
+                        <div class="fb-frets-grid ${showOpenGutter ? 'fb-after-nut' : ''}" style="grid-template-columns: ${gridColsCss};">
                             ${fretHeaders.join('')}
                         </div>
                     </div>

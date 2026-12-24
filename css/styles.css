@@ -1425,7 +1425,8 @@ body.desktop-score-fullscreen .fretboard-panel {
     -webkit-overflow-scrolling: touch;
 }
 .fb-board {
-    min-width: 320px;
+    width: 100%;
+    min-width: 0;
     border-radius: 0.65rem;
     overflow: hidden;
     border-top: 3px solid #F5EFE6;
@@ -1437,6 +1438,37 @@ body.desktop-score-fullscreen .fretboard-panel {
         linear-gradient(180deg, #4F2F1B 0%, #371E10 48%, #251309 100%);
     box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.55), 0 6px 16px rgba(0, 0, 0, 0.22);
     color: #F8FAFC;
+}
+.fb-board.fb-board-wide {
+    width: max-content;
+    min-width: 100%;
+}
+@media (max-width: 639px) {
+    .fb-string-label {
+        width: 34px !important;
+        min-width: 34px !important;
+        font-size: 0.62rem !important;
+    }
+    .fb-open-gutter-hdr,
+    .fb-open-gutter {
+        width: 22px !important;
+        min-width: 22px !important;
+    }
+    .fb-cell {
+        height: 34px;
+    }
+    .fb-dot {
+        min-width: 26px;
+        height: 23px;
+        padding: 0 3px;
+    }
+    .fb-dot-note {
+        font-size: 0.64rem;
+    }
+    .fb-dot-scale-bg {
+        min-width: 20px;
+        height: 20px;
+    }
 }
 .fb-header-row,
 .fb-row {
