@@ -132,11 +132,18 @@ function ensureAudioUnlocked() {
  * Plays a melodic note using the real Salamander Acoustic Grand Piano when loaded
  * (desktop), falling back cleanly to the warm low-CPU synth on mobile or offline.
  */
+function getSafeAudioTime(time, minOffset = 0.002) {
+    const nowReal = (typeof Tone !== 'undefined' && typeof Tone.immediate === 'function')
+        ? Tone.immediate()
+        : (typeof Tone !== 'undefined' ? Tone.now() : 0);
+    return typeof time === 'number' ? Math.max(nowReal + minOffset, time) : undefined;
+}
+
 function triggerLeadNote(note, duration, time, velocity = 0.85) {
     ensureAudioUnlocked();
     const selectedSound = document.getElementById('synth-sound')?.value || 'piano';
     const humanVel = Math.max(0.2, Math.min(1, velocity * (0.96 + Math.random() * 0.08)));
-    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.002, time + 0.002) : undefined;
+    const safeTime = getSafeAudioTime(time, 0.002);
     try {
         if (pianoSamplerLoaded && pianoSampler && selectedSound === 'piano') {
             pianoSampler.triggerAttackRelease(note, duration, safeTime, humanVel);
@@ -149,7 +156,7 @@ function triggerLeadNote(note, duration, time, velocity = 0.85) {
 function triggerCompChord(notes, duration, time, velocity = 0.30) {
     ensureAudioUnlocked();
     const humanVel = Math.max(0.14, Math.min(0.65, velocity * (0.94 + Math.random() * 0.12)));
-    const safeTime = typeof time === 'number' ? Math.max(Tone.now() + 0.004, time + 0.004) : undefined;
+    const safeTime = getSafeAudioTime(time, 0.002);
     try {
         if (pianoSamplerLoaded && pianoSampler) {
             pianoSampler.triggerAttackRelease(notes, duration, safeTime, humanVel * 0.78);
@@ -170,11 +177,11 @@ function initAudio() {
 
         const mobile = isMobileAudioDevice();
 
-        // Generous lookAhead on mobile (150ms) so Android/iOS audio thread NEVER glitches or drops notes!
+        // Tight, clean lookAhead on both mobile and desktop (and NEVER clamp scheduled times against Tone.now()!)
         try {
             if (Tone.context) {
-                Tone.context.lookAhead = mobile ? 0.15 : 0.05;
-                Tone.context.updateInterval = mobile ? 0.05 : 0.025;
+                Tone.context.lookAhead = mobile ? 0.08 : 0.05;
+                Tone.context.updateInterval = mobile ? 0.03 : 0.025;
             }
         } catch (_) { /* ignore */ }
 

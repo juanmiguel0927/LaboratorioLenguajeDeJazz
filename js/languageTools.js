@@ -159,12 +159,16 @@ async function playCustomPattern(concertNotes, durations, containerCard, chordRo
         const notationContainer = containerCard.querySelector('.notation-svg-wrapper');
         const isBackingOn = typeof backingRunning !== 'undefined' && backingRunning;
 
-        const baseAudioTime = (typeof options.barStartTime === 'number' && options.barStartTime >= Tone.now() - 0.15)
+        const nowReal = (typeof Tone !== 'undefined' && typeof Tone.immediate === 'function') ? Tone.immediate() : Tone.now();
+        const baseAudioTime = (typeof options.barStartTime === 'number' && options.barStartTime >= nowReal - 0.15)
             ? options.barStartTime
-            : ((typeof window !== 'undefined' && typeof window._activeBackingBarAudioTime === 'number' && window._activeBackingBarAudioTime >= Tone.now() - 0.15)
+            : ((typeof window !== 'undefined' && typeof window._activeBackingBarAudioTime === 'number' && window._activeBackingBarAudioTime >= nowReal - 0.15)
                 ? window._activeBackingBarAudioTime
                 : Tone.now() + 0.015);
         if (typeof window !== 'undefined') window._activeBackingBarAudioTime = null;
+
+        const isSwing = document.getElementById('rhythm-selector')?.value === 'swing' && (typeof backingStyle === 'undefined' || backingStyle !== 'bossa');
+        const swingRatio = (typeof backingSwingRatio === 'number') ? backingSwingRatio : 0.60;
 
         if (!muteAudio && !isBackingOn && chordRoot && CHORD_FORMULAS[chordType]) {
             const chordTones = CHORD_FORMULAS[chordType].intervals.map(i =>
@@ -176,12 +180,17 @@ async function playCustomPattern(concertNotes, durations, containerCard, chordRo
         }
 
         let cursorSec = 0;
+        let eighthSlotCount = 0;
         for (let i = 0; i < concertNotes.length; i++) {
             const item = concertNotes[i];
             const durKey = durations[i] || '8n';
-            const stepSec = durMap[durKey] || (quarterSec / 2);
+            let stepSec = durMap[durKey] || (quarterSec / 2);
+            if (isSwing && durKey === '8n') {
+                stepSec = (eighthSlotCount % 2 === 0) ? (quarterSec * swingRatio) : (quarterSec * (1 - swingRatio));
+            }
             const noteTime = baseAudioTime + cursorSec;
             cursorSec += stepSec;
+            eighthSlotCount += (durKey === '8n' ? 1 : (durKey === '4n' ? 2 : (durKey === '2n' ? 4 : 0.5)));
 
             if (item && item.type === 'rest') continue;
 

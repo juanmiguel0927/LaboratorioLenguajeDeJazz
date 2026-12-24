@@ -274,7 +274,8 @@ function getWalkingBassNote(bar, nextBar, beatIdx) {
 
 function triggerDrumRide(t, vel = 0.7) {
     try {
-        const safeT = Math.max(Tone.now() + 0.005, t + 0.004);
+        const nowReal = typeof Tone.immediate === 'function' ? Tone.immediate() : Tone.now();
+        const safeT = Math.max(nowReal + 0.002, t);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
             const bufs = buildPrebakedDrumBuffers();
             if (bufs) playPrebakedBuffer(bufs.rideBuf, safeT, vel * 0.42);
@@ -286,7 +287,8 @@ function triggerDrumRide(t, vel = 0.7) {
 
 function triggerDrumHiHat(t, vel = 0.8) {
     try {
-        const safeT = Math.max(Tone.now() + 0.005, t + 0.004);
+        const nowReal = typeof Tone.immediate === 'function' ? Tone.immediate() : Tone.now();
+        const safeT = Math.max(nowReal + 0.002, t);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
             const bufs = buildPrebakedDrumBuffers();
             if (bufs) playPrebakedBuffer(bufs.hhBuf, safeT, vel * 0.52);
@@ -298,7 +300,8 @@ function triggerDrumHiHat(t, vel = 0.8) {
 
 function triggerDrumKick(t, vel = 0.35) {
     try {
-        const safeT = Math.max(Tone.now() + 0.004, t + 0.003);
+        const nowReal = typeof Tone.immediate === 'function' ? Tone.immediate() : Tone.now();
+        const safeT = Math.max(nowReal + 0.002, t);
         if (typeof isMobileAudioDevice === 'function' && isMobileAudioDevice()) {
             const bufs = buildPrebakedDrumBuffers();
             if (bufs) playPrebakedBuffer(bufs.kickBuf, safeT, vel * 0.55);
@@ -310,7 +313,8 @@ function triggerDrumKick(t, vel = 0.35) {
 
 function playDeepBackingBass(note, dur, t) {
     try {
-        const safeT = typeof t === 'number' ? Math.max(Tone.now() + 0.002, t) : undefined;
+        const nowReal = typeof Tone.immediate === 'function' ? Tone.immediate() : Tone.now();
+        const safeT = typeof t === 'number' ? Math.max(nowReal + 0.002, t) : undefined;
         if (backingBass) backingBass.triggerAttackRelease(note, dur, safeT);
         if (backingBassSub) backingBassSub.triggerAttackRelease(note, dur, safeT);
     } catch (_) { /* ignore scheduling race */ }
