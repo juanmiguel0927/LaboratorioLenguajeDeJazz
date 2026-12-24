@@ -418,29 +418,13 @@ async function playSequence(approachNotes, targetNote, card, chordRoot, options 
                     : baseEighthSec;
                 const noteTime = barT0 + slotOffsetSec(slot);
                 const drawDurMs = Math.max(130, Math.round((isTarget ? quarterSec * 0.85 : stepDurSec * 0.9) * 1000));
-                const isTrailingPickup = layout.hasPickup && slot >= layout.pickupStartSlot;
 
+                // ALWAYS schedule directly on the hardware Web Audio clock (NEVER via setTimeout, which Android throttles!)
                 if (!muteAudio) {
-                    // If the user armed a beat change mid-bar (`pendingTargetBeat`), skip the outgoing
-                    // trailing pickup at the end of the bar so the previous target finishes cleanly resolved!
-                    const scheduleLead = () => {
-                        if (isTrailingPickup && typeof pendingTargetBeat !== 'undefined' && pendingTargetBeat !== null) {
-                            return;
-                        }
-                        triggerLeadNote(note, isTarget ? '4n' : '8n', noteTime, isTarget ? 0.92 : 0.78);
-                    };
-                    if (isTrailingPickup) {
-                        const preMs = Math.max(0, Math.round((noteTime - Tone.now() - 0.06) * 1000));
-                        setTimeout(scheduleLead, preMs);
-                    } else {
-                        scheduleLead();
-                    }
+                    triggerLeadNote(note, isTarget ? '4n' : '8n', noteTime, isTarget ? 0.92 : 0.78);
                 }
 
                 Tone.Draw.schedule(() => {
-                    if (isTrailingPickup && typeof pendingTargetBeat !== 'undefined' && pendingTargetBeat !== null) {
-                        return;
-                    }
                     const liveCard = document.querySelector('#approach-card-container .card') || card;
                     const livePiano = liveCard?.querySelector('.piano-container') || pianoContainer;
                     const liveNotation = liveCard?.querySelector('.notation-svg-wrapper') || notationContainer;
