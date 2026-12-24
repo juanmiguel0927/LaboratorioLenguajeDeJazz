@@ -7,6 +7,8 @@ let guidedLessonIndex = 0;    // 0..23 (24 lessons)
 let guidedMicroStep = 0;      // 0: Escala, 1: Combinaciones, 2: Aproximación, 3: Oído, 4: Tema
 let guidedScaleSubIdx = 0;    // Index within lesson.scales when a lesson has 2+ scales
 let guidedComboSubIdx = 0;    // Index within lesson.combos (always 2 inverse pairs, e.g. 1-3 & 3-1)
+let guidedBebopSubIdx = 0;    // Index within the current lesson's Bebop sub-items (covers all 55 sub-items!)
+let guidedBebopSubDone = {};  // { bh1_dom: true, ... } persisted in localStorage
 let guidedShowFullMap = false;
 let guidedMobileExpanded = false; // On mobile (<768px), starts compact so notation & piano are immediately visible!
 let guidedCompletedLessons = {}; // { L1: true, ... }
@@ -296,18 +298,54 @@ const GUIDED_CURRICULUM = [
     }
 ];
 
+// Maps ALL 55 Bebop sub-items (BH1..BH12) across L1..L24 so 100% of Bebop topics are explicitly practiced!
+const GUIDED_BEBOP_SUBITEM_PLAN = [
+    ['bh1_dom', 'bh1_maj', 'bh1_min'],            // L1: BH1 (Dom7, Maj6, Min6)
+    ['bh2_dom_even', 'bh2_dom_odd'],              // L2: BH2 Dom7 Pares/Impares
+    ['bh2_maj_even', 'bh2_maj_odd'],              // L3: BH2 Maj6 Pares/Impares
+    ['bh2_min_even', 'bh2_min_odd'],              // L4: BH2 Min6 Pares/Impares
+    ['bh3_thirds', 'bh3_triads', 'bh3_sevenths'], // L5: BH3 Diatónica I (3.ªs, Tríadas, Cuatríadas)
+    ['bh3_chrom', 'bh3_pivot', 'bh3_iivi'],       // L6: BH3 Diatónica II (CB+Tresillo, Pivoting, ii-V-I)
+    ['bh4_maj6', 'bh4_min6'],                     // L7: BH4 Escalas 6+°7 (Maj6, Min6)
+    ['bh4_dom7', 'bh4_dom7b5'],                   // L8: BH4 Escalas 6+°7 (Dom7, Dom7♭5)
+    ['bh5_n1', 'bh5_n2'],                         // L9: BH5 Normas 1 y 2
+    ['bh5_n3', 'bh5_n4'],                         // L10: BH5 Normas 3 y 4 (Tresillos)
+    ['bh6_pivot', 'bh6_impmin', 'bh6_bvii'],      // L11: BH6 Pivoting, Imp. Menor (Vm7) y ♭VII
+    ['bh7_inv1', 'bh7_inv2'],                     // L12: BH7 °7 desde 3.ª y 5.ª -> I
+    ['bh7_inv3', 'bh7_inv4', 'bh7_impdim'],       // L13: BH7 °7 desde ♭7, ♭9 e Imp.Men+°7↓ -> I
+    ['bh8_v7i1', 'bh8_v7i2'],                     // L14: BH8 Esquemas 1 y 2 V7->I (con ligado)
+    ['bh8_end1', 'bh8_end2'],                     // L15: BH8 Finales #1 y #2 en 3&
+    ['bh8_enda', 'bh8_endb', 'bh8_cont'],         // L16: BH8 Ej. A (1&), Ej. B (3&) y Regla Cont. vs Term.
+    ['bh9_fam', 'bh9_tri'],                       // L17: BH9 Familia 4 Dominantes y Sust. Tritonal -> I
+    ['bh9_p5', 'bh9_p4'],                         // L18: BH9 Frases 5 y 4 -> I
+    ['bh9_p3', 'bh9_p2'],                         // L19: BH9 Frases 3 y 2 / Cadena -> I
+    ['bh10_defl', 'bh10_b7'],                     // L20: BH10 Deflexión 5.ª y Ext. ♭VIIΔ9
+    ['bh10_enc', 'bh10_turns'],                   // L21: BH10 Encierros y Giros/Spins
+    ['bh11_perp', 'bh11_cal'],                    // L22: BH11 Movimiento Perpetuo ii-V y Calistenia
+    ['bh11_dim', 'bh11_wt'],                      // L23: BH11 Enlaces Simétricos (Disminuida ST y Tonos Enteros)
+    ['bh12_all', 'bh12_turn', 'bh12_solo']        // L24: BH12 Integración Bebop Total
+];
+
+function getGuidedLessonBebopSubItems(lessonIdx = guidedLessonIndex) {
+    return GUIDED_BEBOP_SUBITEM_PLAN[lessonIdx] || GUIDED_BEBOP_SUBITEM_PLAN[0];
+}
+
 function loadGuidedProgress() {
     try {
         const saved = localStorage.getItem('jazzLabGuided24');
         if (saved) guidedCompletedLessons = JSON.parse(saved) || {};
+        const savedSub = localStorage.getItem('jazzLabGuidedBebopSub');
+        if (savedSub) guidedBebopSubDone = JSON.parse(savedSub) || {};
     } catch (_) {
         guidedCompletedLessons = {};
+        guidedBebopSubDone = {};
     }
 }
 
 function saveGuidedProgress() {
     try {
         localStorage.setItem('jazzLabGuided24', JSON.stringify(guidedCompletedLessons));
+        localStorage.setItem('jazzLabGuidedBebopSub', JSON.stringify(guidedBebopSubDone));
     } catch (_) {
         // Ignore storage errors
     }
@@ -329,6 +367,9 @@ function resetGuidedLesson(skipConfirm = false) {
     guidedTuneChordIdx = 0;
     guidedScaleSubIdx = 0;
     guidedComboSubIdx = 0;
+    guidedBebopSubIdx = 0;
+    getGuidedLessonBebopSubItems(guidedLessonIndex).forEach(id => { delete guidedBebopSubDone[id]; });
+    saveGuidedProgress();
     guidedApproachTargetPos = 0;
     guidedApproachBeatPos = 0;
     guidedApproachRepCount = 0;
@@ -380,6 +421,9 @@ function resetGuidedLevel(skipConfirm = false) {
     guidedTuneChordIdx = 0;
     guidedScaleSubIdx = 0;
     guidedComboSubIdx = 0;
+    guidedBebopSubIdx = 0;
+    getGuidedLessonBebopSubItems(guidedLessonIndex).forEach(id => { delete guidedBebopSubDone[id]; });
+    saveGuidedProgress();
     guidedApproachTargetPos = 0;
     guidedApproachBeatPos = 0;
     guidedApproachRepCount = 0;
@@ -405,6 +449,8 @@ function resetAllStudyProgress(skipConfirm = false) {
     stopGuidedTimer();
 
     guidedCompletedLessons = {};
+    guidedBebopSubDone = {};
+    guidedBebopSubIdx = 0;
     saveGuidedProgress();
 
     if (typeof bebopCompleted !== 'undefined') {
@@ -442,6 +488,9 @@ function resetAllStudyProgress(skipConfirm = false) {
     guidedTuneChordIdx = 0;
     guidedScaleSubIdx = 0;
     guidedComboSubIdx = 0;
+    guidedBebopSubIdx = 0;
+    getGuidedLessonBebopSubItems(guidedLessonIndex).forEach(id => { delete guidedBebopSubDone[id]; });
+    saveGuidedProgress();
     guidedApproachTargetPos = 0;
     guidedApproachBeatPos = 0;
     guidedApproachRepCount = 0;
@@ -891,15 +940,17 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
             tBtns[guidedApproachTargetIdx].classList.add('active-target');
         }
     } else if (guidedMicroStep === 3) {
-        // D: Metodología Bebop (12 lecciones -> exactamente 2 lecciones guiadas por concepto Bebop!)
-        if (typeof bebopLessonIdx !== 'undefined') {
+        // D: Metodología Bebop — aplica EXACTAMENTE el sub-tema actual de la lección (cubre los 55 sub-temas!)
+        const subIds = getGuidedLessonBebopSubItems(guidedLessonIndex);
+        if (guidedBebopSubIdx >= subIds.length) guidedBebopSubIdx = 0;
+        const activeSubId = subIds[guidedBebopSubIdx];
+        if (typeof applyBebopSubItem === 'function' && activeSubId) {
+            applyBebopSubItem(activeSubId, activeTuneChord.root);
+        } else if (typeof bebopLessonIdx !== 'undefined') {
             const bhTotal = typeof BEBOP_LESSONS !== 'undefined' ? BEBOP_LESSONS.length : 12;
             bebopLessonIdx = Math.min(bhTotal - 1, Math.floor((guidedLessonIndex * bhTotal) / 24));
             if (bebopSubStage === 2) bebopSubStage = 0;
             bebopRoot = activeTuneChord.root;
-            bebopScaleType = activeTuneChord.chordType === '7'
-                ? 'dominant'
-                : ((activeTuneChord.chordType === 'm7' || activeTuneChord.chordType === 'm7b5') ? 'minor' : 'major');
         }
         switchTab('bebop');
     } else if (guidedMicroStep === 4) {
@@ -961,7 +1012,37 @@ function advanceGuidedMicroStep() {
     const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
     if (typeof awardXP === 'function') awardXP(25, 'microstep');
 
+    // In Step D (Bebop), step cleanly through EVERY Bebop sub-item of this lesson before moving to Step E!
+    if (guidedMicroStep === 3) {
+        const subIds = getGuidedLessonBebopSubItems(guidedLessonIndex);
+        const curSubId = subIds[guidedBebopSubIdx];
+        if (curSubId) {
+            guidedBebopSubDone[curSubId] = true;
+            saveGuidedProgress();
+        }
+        if (guidedBebopSubIdx < subIds.length - 1) {
+            guidedBebopSubIdx++;
+            applyGuidedLesson(guidedLessonIndex, 3);
+            return;
+        }
+        // All sub-items of this lesson completed -> mark its parent Bebop lesson completed if all sub-items of that lesson are done!
+        if (typeof BEBOP_GUIDED_SUBITEMS !== 'undefined' && typeof BEBOP_LESSONS !== 'undefined' && typeof bebopCompleted !== 'undefined') {
+            const curItem = BEBOP_GUIDED_SUBITEMS.find(s => s.id === curSubId);
+            if (curItem) {
+                const siblings = BEBOP_GUIDED_SUBITEMS.filter(s => s.lessonIdx === curItem.lessonIdx);
+                if (siblings.every(s => guidedBebopSubDone[s.id])) {
+                    bebopCompleted[BEBOP_LESSONS[curItem.lessonIdx].id] = true;
+                    if (typeof saveBebopProgress === 'function') saveBebopProgress();
+                }
+            }
+        }
+        guidedBebopSubIdx = 0;
+        applyGuidedLesson(guidedLessonIndex, 4);
+        return;
+    }
+
     if (guidedMicroStep < 5) {
+        if (guidedMicroStep + 1 === 3) guidedBebopSubIdx = 0;
         applyGuidedLesson(guidedLessonIndex, guidedMicroStep + 1);
     } else {
         if (!guidedCompletedLessons[lesson.id]) {
@@ -970,6 +1051,7 @@ function advanceGuidedMicroStep() {
             if (typeof awardXP === 'function') awardXP(100, 'lesson');
         }
         if (guidedLessonIndex < GUIDED_CURRICULUM.length - 1) {
+            guidedBebopSubIdx = 0;
             applyGuidedLesson(guidedLessonIndex + 1, 0);
         } else {
             exitGuidedPractice();
@@ -1001,8 +1083,14 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
         `Estudia el recorrido escalar <strong>${scaleNames}</strong> (${lesson.scaleEx.replace('-', '→')}, unificando las escalas del tema y Bebop) sobre <strong>${activeChordLabel}</strong>.`,
         `Conecta <strong>${comboNames}</strong> con el <strong>Ritmo ${lesson.rhythm === 'half' ? 'Blancas' : lesson.rhythm}</strong> sobre los acordes de "${tune.title}".`,
         `Practica la aproximación de <strong>${lesson.approachGroup}</strong> sobre <strong>${activeChordLabel}</strong> en tiempos 1, 2, 3 y 4.`,
-        `Aplica el concepto <strong>Bebop</strong> (Lección ${Math.min(10, Math.floor((guidedLessonIndex * 10) / 24) + 1)}/10) sobre <strong>${activeChordLabel}</strong> (el tema completo se aplica en el Paso F).`,
-        `Entrenamiento Auditivo coherente: reconoce de oído las aproximaciones de <strong>${lesson.approachGroup}</strong> sobre <strong>${activeChordLabel}</strong>.`,
+        (() => {
+            const subIds = getGuidedLessonBebopSubItems(guidedLessonIndex);
+            const curSub = (typeof BEBOP_GUIDED_SUBITEMS !== 'undefined')
+                ? BEBOP_GUIDED_SUBITEMS.find(s => s.id === subIds[guidedBebopSubIdx])
+                : null;
+            return `Practica <strong>${curSub ? curSub.label : 'Bebop'}</strong> (Sub-tema ${guidedBebopSubIdx + 1}/${subIds.length}) sobre <strong>${activeChordLabel}</strong> — al pulsar <strong>Siguiente</strong> avanzas por todos los sub-temas.`;
+        })(),
+        `Entrenamiento Auditivo coherente: reconoce de oído los contenidos acumulados hasta la Lección ${lesson.num} sobre <strong>${activeChordLabel}</strong>.`,
         `Aplica todos los conceptos (A–D) sobre el tema completo <strong>"${tune.title}"</strong> (${targetBpm} BPM) con Base, Count-In, Bucle A–B y Aleatorio.`
     ];
 
@@ -1163,6 +1251,23 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
             `;
             })() : ''}
 
+            ${guidedMicroStep === 3 ? (() => {
+                const subIds = getGuidedLessonBebopSubItems(guidedLessonIndex);
+                const totalDone = Object.keys(guidedBebopSubDone).filter(k => guidedBebopSubDone[k]).length;
+                const totalAll = typeof BEBOP_GUIDED_SUBITEMS !== 'undefined' ? BEBOP_GUIDED_SUBITEMS.length : 55;
+                return `
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
+                        <span class="font-semibold theme-muted">🎺 Sub-temas Bebop (${guidedBebopSubIdx + 1}/${subIds.length} · Total ${totalDone}/${totalAll}):</span>
+                        ${subIds.map((sid, idx) => {
+                            const item = typeof BEBOP_GUIDED_SUBITEMS !== 'undefined' ? BEBOP_GUIDED_SUBITEMS.find(s => s.id === sid) : null;
+                            const lbl = item ? item.label : sid;
+                            const isDone = !!guidedBebopSubDone[sid];
+                            return `<button type="button" class="pill-toggle-btn ${idx === guidedBebopSubIdx ? 'active' : ''}" data-guided-bebop-sub="${idx}">${isDone ? '✅ ' : ''}${lbl}</button>`;
+                        }).join('')}
+                    </div>
+                `;
+            })() : ''}
+
             <!-- Cobertura acumulada (incluyendo Bebop!) -->
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] theme-muted">
                 <div class="flex flex-wrap gap-2.5">
@@ -1278,6 +1383,12 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
             applyGuidedLesson(guidedLessonIndex, 1);
         });
     });
+    bar.querySelectorAll('[data-guided-bebop-sub]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            guidedBebopSubIdx = parseInt(btn.dataset.guidedBebopSub, 10) || 0;
+            applyGuidedLesson(guidedLessonIndex, 3);
+        });
+    });
     bar.querySelector('#guided-timer-dur')?.addEventListener('change', e => {
         stopGuidedTimer();
         guidedTimerMinutes = parseInt(e.target.value, 10) || 15;
@@ -1289,8 +1400,14 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
         if (typeof openAnalyticsModal === 'function') openAnalyticsModal();
     });
     bar.querySelector('#guided-prev-btn')?.addEventListener('click', () => {
-        if (guidedMicroStep > 0) applyGuidedLesson(guidedLessonIndex, guidedMicroStep - 1);
-        else if (guidedLessonIndex > 0) applyGuidedLesson(guidedLessonIndex - 1, 5);
+        if (guidedMicroStep === 3 && guidedBebopSubIdx > 0) {
+            guidedBebopSubIdx--;
+            applyGuidedLesson(guidedLessonIndex, 3);
+        } else if (guidedMicroStep > 0) {
+            applyGuidedLesson(guidedLessonIndex, guidedMicroStep - 1);
+        } else if (guidedLessonIndex > 0) {
+            applyGuidedLesson(guidedLessonIndex - 1, 5);
+        }
     });
     bar.querySelector('#guided-next-btn')?.addEventListener('click', advanceGuidedMicroStep);
     bar.querySelector('#guided-toggle-map-btn')?.addEventListener('click', () => {

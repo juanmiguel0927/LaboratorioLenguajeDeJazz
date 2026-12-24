@@ -18,7 +18,9 @@ let bebopExtModeKey = 'deflection';   // 'ext_b7' | 'deflection' | 'enclosure' |
 let bebopPerpModeKey = 'perpetual';   // 'perpetual' | 'calisthenics' | 'dim_link' | 'wt_link'
 let bebopFourScaleKey = 'maj6dim';
 let bebopFormulaId = 3;          // 1..6 (defaults to Triplet + Scale so triplets shine!)
+let bebopL6ModeKey = 'imp_min';  // 'pivot' | 'imp_min' | 'bvii'
 let bebopDimFamilyIdx = 1;       // 0: C°7, 1: C#°7, 2: D°7
+let bebopL9ModeKey = 'family';   // 'family' | 'tritone' | 'phrases'
 let bebopPhraseKey = '5';        // '5' | '4' | '3' | '2' | 'chain'
 let bebopL8ResourceKey = 'all';  // 'all' | 'extras' | 'sixdim' | 'triplets' | 'pivot' | 'dim3' | 'tritone' | 'phrases' | 'turnaround'
 let bebopDimInvIdx = 0;          // 0..3 inversions of diminished chord on the 3rd
@@ -201,6 +203,116 @@ const BEBOP_LESSONS = [
     }
 ];
 
+/**
+ * COMPLETE REGISTRY OF ALL 55 BEBOP PRACTICE SUB-ITEMS across BH1..BH12.
+ * Every single sub-topic in the Bebop module is mapped 1-to-1 into the Guided Study Plan
+ * so 100% of options are explicitly practiced and tracked!
+ */
+const BEBOP_GUIDED_SUBITEMS = [
+    // BH1 (3): Notas de paso básicas (1+) en los 3 tipos de acorde
+    { id: 'bh1_dom', lessonIdx: 0, label: 'L1 · Dominante 7 (1 Nota Paso)', cfg: { scaleType: 'dominant', startDeg: 1, ruleIdx: 0 } },
+    { id: 'bh1_maj', lessonIdx: 0, label: 'L1 · Mayor 6 (1 Nota Paso)', cfg: { scaleType: 'major', startDeg: 1, ruleIdx: 0 } },
+    { id: 'bh1_min', lessonIdx: 0, label: 'L1 · Menor 6 (1 Nota Paso)', cfg: { scaleType: 'minor', startDeg: 1, ruleIdx: 0 } },
+
+    // BH2 (6): Normas completas (Pares 0/2 · Impares 1/3) en Dom7, Maj6 y Min6
+    { id: 'bh2_dom_even', lessonIdx: 1, label: 'L2 · Dom 7 Pares (0/2+ desde 2.º)', cfg: { scaleType: 'dominant', startDeg: 2, ruleIdx: 1 } },
+    { id: 'bh2_dom_odd', lessonIdx: 1, label: 'L2 · Dom 7 Impares (1/3+ desde 3.º)', cfg: { scaleType: 'dominant', startDeg: 3, ruleIdx: 1 } },
+    { id: 'bh2_maj_even', lessonIdx: 1, label: 'L2 · Mayor 6 Pares (0/2+ desde 4.º)', cfg: { scaleType: 'major', startDeg: 4, ruleIdx: 1 } },
+    { id: 'bh2_maj_odd', lessonIdx: 1, label: 'L2 · Mayor 6 Impares (1/3+ desde 5.º)', cfg: { scaleType: 'major', startDeg: 5, ruleIdx: 1 } },
+    { id: 'bh2_min_even', lessonIdx: 1, label: 'L2 · Menor 6 Pares (0/2+ desde 6.º)', cfg: { scaleType: 'minor', startDeg: 6, ruleIdx: 1 } },
+    { id: 'bh2_min_odd', lessonIdx: 1, label: 'L2 · Menor 6 Impares (1/3+ desde 7.º)', cfg: { scaleType: 'minor', startDeg: 7, ruleIdx: 1 } },
+
+    // BH3 (6): Rutina Diatónica Bebop (los 6 ejercicios completos)
+    { id: 'bh3_thirds', lessonIdx: 2, label: 'L3 · Terceras Diatónicas', cfg: { diatonicKey: 'thirds' } },
+    { id: 'bh3_triads', lessonIdx: 2, label: 'L3 · Tríadas en Tresillos', cfg: { diatonicKey: 'triads' } },
+    { id: 'bh3_sevenths', lessonIdx: 2, label: 'L3 · Cuatríadas Diatónicas I–VII', cfg: { diatonicKey: 'sevenths' } },
+    { id: 'bh3_chrom', lessonIdx: 2, label: 'L3 · CB a Contratiempo + Tresillo', cfg: { diatonicKey: 'chromTriplet' } },
+    { id: 'bh3_pivot', lessonIdx: 2, label: 'L3 · Arpegios con Pivoting', cfg: { diatonicKey: 'pivotDiatonic' } },
+    { id: 'bh3_iivi', lessonIdx: 2, label: 'L3 · Frases ii–V–I Diatónicas', cfg: { diatonicKey: 'iivi' } },
+
+    // BH4 (4): Las 4 Escalas 6 + °7
+    { id: 'bh4_maj6', lessonIdx: 3, label: 'L4 · Mayor 6.ª Disminuida', cfg: { fourScaleKey: 'maj6dim' } },
+    { id: 'bh4_min6', lessonIdx: 3, label: 'L4 · Menor 6.ª Disminuida', cfg: { fourScaleKey: 'min6dim' } },
+    { id: 'bh4_dom7', lessonIdx: 3, label: 'L4 · Dominante 7 Disminuida', cfg: { fourScaleKey: 'dom7dim' } },
+    { id: 'bh4_dom7b5', lessonIdx: 3, label: 'L4 · Dominante 7♭5 Disminuida', cfg: { fourScaleKey: 'dom7b5dim' } },
+
+    // BH5 (4): Las 4 Normas de Utilización
+    { id: 'bh5_n1', lessonIdx: 4, label: 'L5 · Norma 1 (Escala Simple)', cfg: { formulaId: 1 } },
+    { id: 'bh5_n2', lessonIdx: 4, label: 'L5 · Norma 2 (Arpegio + Escala)', cfg: { formulaId: 2 } },
+    { id: 'bh5_n3', lessonIdx: 4, label: 'L5 · Norma 3 (Tresillo + Escala)', cfg: { formulaId: 3 } },
+    { id: 'bh5_n4', lessonIdx: 4, label: 'L5 · Norma 4 (Aprox. + Tresillo)', cfg: { formulaId: 4 } },
+
+    // BH6 (3): Pivoting, Importante Menor (Vm7) y Arpegio sobre ♭VII
+    { id: 'bh6_pivot', lessonIdx: 5, label: 'L6 · Pivoting (Cambio de Octava)', cfg: { l6Mode: 'pivot' } },
+    { id: 'bh6_impmin', lessonIdx: 5, label: 'L6 · Importante Menor (Vm7 → I)', cfg: { l6Mode: 'imp_min' } },
+    { id: 'bh6_bvii', lessonIdx: 5, label: 'L6 · Arpegio sobre ♭VII (♭VIIΔ7 → I)', cfg: { l6Mode: 'bvii' } },
+
+    // BH7 (5): 4 Inversiones del °7 sobre la 3.ª + Imp. Menor + °7↓ -> I
+    { id: 'bh7_inv1', lessonIdx: 6, label: 'L7 · °7 desde 3.ª → I', cfg: { dimInvIdx: 0 } },
+    { id: 'bh7_inv2', lessonIdx: 6, label: 'L7 · °7 desde 5.ª → I', cfg: { dimInvIdx: 1 } },
+    { id: 'bh7_inv3', lessonIdx: 6, label: 'L7 · °7 desde ♭7 → I', cfg: { dimInvIdx: 2 } },
+    { id: 'bh7_inv4', lessonIdx: 6, label: 'L7 · °7 desde ♭9 → I', cfg: { dimInvIdx: 3 } },
+    { id: 'bh7_impdim', lessonIdx: 6, label: 'L7 · Imp. Menor + °7↓ → I', cfg: { dimInvIdx: 4 } },
+
+    // BH8 (7): Esquemas V7->I y Finales de Frase Bebop
+    { id: 'bh8_v7i1', lessonIdx: 7, label: 'L8 · Esquema 1 V7→I (Arp.)', cfg: { endingKey: 'v7i_1' } },
+    { id: 'bh8_v7i2', lessonIdx: 7, label: 'L8 · Esquema 2 V7→I (°7/♭5 Lig.)', cfg: { endingKey: 'v7i_2' } },
+    { id: 'bh8_end1', lessonIdx: 7, label: 'L8 · Final #1 (en 3&)', cfg: { endingKey: 'ending1' } },
+    { id: 'bh8_end2', lessonIdx: 7, label: 'L8 · Final #2 (en 3&)', cfg: { endingKey: 'ending2' } },
+    { id: 'bh8_enda', lessonIdx: 7, label: 'L8 · Ej. (A) Cierre en 1&', cfg: { endingKey: 'endA' } },
+    { id: 'bh8_endb', lessonIdx: 7, label: 'L8 · Ej. (B) Cierre en 3&', cfg: { endingKey: 'endB' } },
+    { id: 'bh8_cont', lessonIdx: 7, label: 'L8 · Regla Continuar vs Terminar', cfg: { endingKey: 'cont' } },
+
+    // BH9 (6): Familia 4 Dominantes, Tritono y Frases 5-4-3-2 conectadas -> I
+    { id: 'bh9_fam', lessonIdx: 8, label: 'L9 · Familia 4 Dominantes → I', cfg: { l9Mode: 'family' } },
+    { id: 'bh9_tri', lessonIdx: 8, label: 'L9 · Sustitución Tritonal → I', cfg: { l9Mode: 'tritone' } },
+    { id: 'bh9_p5', lessonIdx: 8, label: 'L9 · Frase del 5 → I', cfg: { l9Mode: 'phrases', phraseKey: '5' } },
+    { id: 'bh9_p4', lessonIdx: 8, label: 'L9 · Frase del 4 → I', cfg: { l9Mode: 'phrases', phraseKey: '4' } },
+    { id: 'bh9_p3', lessonIdx: 8, label: 'L9 · Frase del 3 → I', cfg: { l9Mode: 'phrases', phraseKey: '3' } },
+    { id: 'bh9_p2', lessonIdx: 8, label: 'L9 · Frase del 2 + Cadena → I', cfg: { l9Mode: 'phrases', phraseKey: 'chain' } },
+
+    // BH10 (4): Extensión de la Línea Bebop (Deflexión, ♭VIIΔ9, Encierro, Giros/Spins)
+    { id: 'bh10_defl', lessonIdx: 9, label: 'L10 · Deflexión en la 5.ª', cfg: { extMode: 'deflection' } },
+    { id: 'bh10_b7', lessonIdx: 9, label: 'L10 · Extensión desde ♭7 (♭VIIΔ9)', cfg: { extMode: 'ext_b7' } },
+    { id: 'bh10_enc', lessonIdx: 9, label: 'L10 · Encierro (Enclosure) 1 y 5', cfg: { extMode: 'enclosure' } },
+    { id: 'bh10_turns', lessonIdx: 9, label: 'L10 · Giros (Turns) y Spins 4N', cfg: { extMode: 'turns' } },
+
+    // BH11 (4): Movimiento Perpetuo, Calistenia y Enlaces Simétricos
+    { id: 'bh11_perp', lessonIdx: 10, label: 'L11 · Movimiento Perpetuo ii–V', cfg: { perpMode: 'perpetual' } },
+    { id: 'bh11_cal', lessonIdx: 10, label: 'L11 · Calistenia Bebop (4 Formas)', cfg: { perpMode: 'calisthenics' } },
+    { id: 'bh11_dim', lessonIdx: 10, label: 'L11 · Enlace Disminuida ST (V7♭9)', cfg: { perpMode: 'dim_link' } },
+    { id: 'bh11_wt', lessonIdx: 10, label: 'L11 · Enlace Tonos Enteros (V7♯5)', cfg: { perpMode: 'wt_link' } },
+
+    // BH12 (3): Integración Bebop Total
+    { id: 'bh12_all', lessonIdx: 11, label: 'L12 · Integración (4 Compases)', cfg: { l12Res: 'all' } },
+    { id: 'bh12_turn', lessonIdx: 11, label: 'L12 · Turnaround I–VI–II–V', cfg: { l12Res: 'turnaround' } },
+    { id: 'bh12_solo', lessonIdx: 11, label: 'L12 · Integración Total Bebop', cfg: { l12Res: 'phrases' } }
+];
+
+function applyBebopSubItem(subItemId, overrideRoot = null) {
+    const item = BEBOP_GUIDED_SUBITEMS.find(s => s.id === subItemId);
+    if (!item) return null;
+    bebopLessonIdx = item.lessonIdx;
+    if (bebopSubStage === 2) bebopSubStage = 0;
+    if (overrideRoot) bebopRoot = overrideRoot;
+    const c = item.cfg || {};
+    if (c.scaleType !== undefined) bebopScaleType = c.scaleType;
+    if (c.startDeg !== undefined) bebopStartDeg = c.startDeg;
+    if (c.ruleIdx !== undefined) bebopExtraRuleIdx = c.ruleIdx;
+    if (c.diatonicKey !== undefined) bebopDiatonicDrillKey = c.diatonicKey;
+    if (c.fourScaleKey !== undefined) bebopFourScaleKey = c.fourScaleKey;
+    if (c.formulaId !== undefined) bebopFormulaId = c.formulaId;
+    if (c.l6Mode !== undefined) bebopL6ModeKey = c.l6Mode;
+    if (c.dimInvIdx !== undefined) bebopDimInvIdx = c.dimInvIdx;
+    if (c.endingKey !== undefined) bebopEndingSchemeKey = c.endingKey;
+    if (c.l9Mode !== undefined) bebopL9ModeKey = c.l9Mode;
+    if (c.phraseKey !== undefined) bebopPhraseKey = c.phraseKey;
+    if (c.extMode !== undefined) bebopExtModeKey = c.extMode;
+    if (c.perpMode !== undefined) bebopPerpModeKey = c.perpMode;
+    if (c.l12Res !== undefined) bebopL8ResourceKey = c.l12Res;
+    return item;
+}
+
 const BARRY_FOUR_SCALES = {
     maj6dim: {
         name: 'Mayor 6.ª Disminuida', formula: 'I6 + VII°7', scaleKey: 'ionian',
@@ -304,6 +416,11 @@ function buildBarryExtraNotesLine(rootNote, scaleType, startDeg, variantIdx) {
         if (isRoot) extraGaps = [[1, 7]];
         else if (isEven) extraGaps = variantIdx === 0 ? [] : [[2, 1], [1, 7]];
         else extraGaps = variantIdx === 0 ? [[1, 7]] : [[3, 2], [2, 1], [1, 7]];
+    } else if (scaleType === 'minor') {
+        // En Menor 6 (1-2-♭3-4-5-6-7), ♭3→2 es semitono, así que las 3 notas extras van en los 3 tonos enteros [4,3], [2,1], [6,5]
+        if (isRoot) extraGaps = [[6, 5]];
+        else if (isEven) extraGaps = variantIdx === 0 ? [] : [[2, 1], [6, 5]];
+        else extraGaps = variantIdx === 0 ? [[6, 5]] : [[4, 3], [2, 1], [6, 5]];
     } else {
         if (isRoot) extraGaps = [[6, 5]];
         else if (isEven) extraGaps = variantIdx === 0 ? [] : [[2, 1], [6, 5]];
@@ -439,26 +556,249 @@ function buildBarryFormulaEvents(rootNote, formulaId, startDeg = 1, chordType = 
 }
 
 /**
- * Builds Barry Harris's 4 "Get Out of Trouble" phrases (5, 4, 3, 2) or chained,
- * padded cleanly to EXACT 4/4 measures!
+ * L6: Pivoting (Cambio de Octava), Importante Menor (Vm7 sobre V7 -> I) y Arpegio sobre ♭VII (♭VIIΔ7 -> I)
+ * — 100% fiel a la armonía Bebop (ej. sobre Bb7: Imp. Menor = Fm7 = F–Ab–C–Eb resolviendo 11→3 en D!).
+ */
+function buildBebopL6Bars(rootNote, modeKey = 'imp_min') {
+    const rRaw = getMidiFromNoteName(`${rootNote}4`);
+    const r = rRaw >= 67 ? rRaw - 12 : rRaw; // Keep high keys (G..B) comfortably inside the treble staff!
+    const resRoot = transposeChordRoot(rootNote, 5); // V7 -> Imaj7
+    const vRoot = transposeChordRoot(rootNote, 7);   // Vm7 (Importante Menor)
+    const b7Root = transposeChordRoot(rootNote, 10); // ♭VIIΔ7
+    const spDom = (semi, dir = null) => bebopSpell(r + semi, rootNote, 'dominant', dir);
+    const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
+    const packBar = (events, chRoot, sym, chType, scKey, tag, idx) => {
+        const packed = packEventsIntoExact44Bars(events, chRoot, sym, chType, scKey, tag);
+        return packed.map((b, j) => ({ ...b, barIndex: idx + j }));
+    };
+
+    if (modeKey === 'pivot') {
+        // Pivoting real: baja 1–7–♭7–6–5 y pivota una octava arriba en 4 para seguir bajando cómodamente a 3→1
+        const b1 = [12, 11, 10, 9, 7, 17, 16, 14];
+        const l1 = ['1', '7', '♭7', '6', '5', '4↑(Piv)', '3', '2'];
+        const b2 = [12, 10, 9];
+        const ev2 = [
+            { type: 'note', concertNote: spDom(12), duration: '8n', slots: 1, isTarget: false, degreeLabel: '1' },
+            { type: 'note', concertNote: spDom(10, 'b'), duration: '8n', slots: 1, isTarget: true, degreeLabel: '♭7' },
+            { type: 'note', concertNote: spRes(9), duration: '2n', slots: 4, isTarget: true, degreeLabel: '3 (Res)' },
+            { type: 'rest', duration: '4n', slots: 2 }
+        ];
+        return [
+            ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, i === 1 ? 'b' : null), duration: '8n', slots: 1, isTarget: i === 0 || i === 5, degreeLabel: l1[i] })), rootNote, '7', '7', 'mixolydian', 'Pivoting (Salto 8.ª)', 0),
+            ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', 'Res. ♭7→3', 1)
+        ];
+    }
+
+    if (modeKey === 'bvii') {
+        // Arpegio sobre ♭VII (ej. Abmaj7 sobre Bb7): ♭7–9–11–6 (Ab–C–Eb–G) -> baja 5–4–3–2 -> resuelve a 5 de I!
+        const b1 = [10, 14, 17, 21, 19, 17, 16, 14];
+        const l1 = ['♭7', '9', '11', '6', '5', '4', '3', '2'];
+        const ev2 = [
+            { type: 'note', concertNote: spRes(12), duration: '2n', slots: 4, isTarget: true, degreeLabel: '5 (Res)' },
+            { type: 'rest', duration: '2n', slots: 4 }
+        ];
+        return [
+            ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, i === 0 ? 'b' : null), duration: '8n', slots: 1, isTarget: i <= 3, degreeLabel: l1[i] })), rootNote, '7', '7', 'mixolydian', `Arp. ♭VII (${b7Root}Δ7)`, 0),
+            ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', 'Res. 2→5', 1)
+        ];
+    }
+
+    // Default 'imp_min': Importante Menor REAL (Vm7 sobre V7, ej. Fm7 = F–Ab–C–Eb sobre Bb7 -> 11 resuelve a 3 -> ♭7 resuelve a 3 de I!)
+    const b1 = [7, 10, 14, 17, 16, 14, 12, 10];
+    const l1 = ['5(1m)', '♭7(♭3m)', '9(5m)', '11(♭7m)', '3', '9', '1', '♭7'];
+    const ev2 = [
+        { type: 'note', concertNote: spRes(9), duration: '2n', slots: 4, isTarget: true, degreeLabel: '3 (Res)' },
+        { type: 'rest', duration: '2n', slots: 4 }
+    ];
+    return [
+        ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, (i === 1 || i === 7) ? 'b' : null), duration: '8n', slots: 1, isTarget: i <= 3 || i === 7, degreeLabel: l1[i] })), rootNote, '7', '7', 'mixolydian', `Imp. Menor (${vRoot}m7)`, 0),
+        ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', 'Res. ♭7→3', 1)
+    ];
+}
+
+/**
+ * L7: Las 4 Inversiones del Disminuido sobre la 3.ª (3–5–♭7–♭9) + Imp. Menor + °7↓,
+ * TODAS con ortografía exacta de ♭9 ('b') y resolución melódica por semitono hacia Imaj7!
+ */
+function buildBebopL7DimBars(rootNote, invIdx = 0) {
+    const rRaw = getMidiFromNoteName(`${rootNote}4`);
+    const r = rRaw >= 67 ? rRaw - 12 : rRaw; // Keep high keys (G..B) comfortably inside the treble staff!
+    const resRoot = transposeChordRoot(rootNote, 5);
+    const spDom = (semi, dir = null) => bebopSpell(r + semi, rootNote, 'dominant', dir);
+    const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
+    const packBar = (events, chRoot, sym, chType, scKey, tag, idx) => {
+        const packed = packEventsIntoExact44Bars(events, chRoot, sym, chType, scKey, tag);
+        return packed.map((b, j) => ({ ...b, barIndex: idx + j }));
+    };
+
+    const invDefs = [
+        {
+            name: '1.ª Inv. (desde 3.ª → I)',
+            tag: '°7 desde 3.ª',
+            semis: [4, 7, 10, 13, 12, 10, 7, 4],
+            dirs: [null, null, 'b', 'b', null, 'b', null, null],
+            lbls: ['3', '5', '♭7', '♭9', '1', '♭7', '5', '3'],
+            resSemi: 5, resLbl: '1 (Res)', resTag: 'Res. 3→1 (½ tono)'
+        },
+        {
+            name: '2.ª Inv. (desde 5.ª → I)',
+            tag: '°7 desde 5.ª',
+            semis: [7, 10, 13, 16, 14, 12, 11, 10],
+            dirs: [null, 'b', 'b', null, null, null, '#', 'b'],
+            lbls: ['5', '♭7', '♭9', '3', '9', '1', '7', '♭7'],
+            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)'
+        },
+        {
+            name: '3.ª Inv. (desde ♭7 → I)',
+            tag: '°7 desde ♭7',
+            semis: [10, 13, 16, 19, 16, 13, 12, 10],
+            dirs: ['b', 'b', null, null, null, 'b', null, 'b'],
+            lbls: ['♭7', '♭9', '3', '5', '3', '♭9', '1', '♭7'],
+            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)'
+        },
+        {
+            name: '4.ª Inv. (desde ♭9 → I)',
+            tag: '°7 desde ♭9',
+            semis: [1, 4, 7, 10, 12, 10, 7, 4],
+            dirs: ['b', null, null, 'b', null, 'b', null, null],
+            lbls: ['♭9', '3', '5', '♭7', '1', '♭7', '5', '3'],
+            resSemi: 5, resLbl: '1 (Res)', resTag: 'Res. 3→1 (½ tono)'
+        },
+        {
+            name: '5. Imp. Menor + °7↓ → I',
+            tag: 'Imp.Men + °7↓',
+            semis: [7, 10, 14, 17, 16, 13, 12, 10],
+            dirs: [null, 'b', null, null, null, 'b', null, 'b'],
+            lbls: ['5', '♭7', '9', '11', '3', '♭9', '1', '♭7'],
+            resSemi: 9, resLbl: '3 (Res)', resTag: 'Res. ♭7→3 (½ tono)'
+        }
+    ];
+
+    const inv = invDefs[invIdx] || invDefs[0];
+    const ev1 = inv.semis.map((s, i) => ({
+        type: 'note', concertNote: spDom(s, inv.dirs[i]), duration: '8n', slots: 1,
+        isTarget: i <= 3 || i === 7, degreeLabel: inv.lbls[i]
+    }));
+    const ev2 = [
+        { type: 'note', concertNote: spRes(inv.resSemi), duration: '2n', slots: 4, isTarget: true, degreeLabel: inv.resLbl },
+        { type: 'rest', duration: '2n', slots: 4 }
+    ];
+    return {
+        invDefs,
+        inv,
+        bars: [
+            ...packBar(ev1, rootNote, '7', '7', 'mixolydian', inv.tag, 0),
+            ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', inv.resTag, 1)
+        ]
+    };
+}
+
+/**
+ * L9: Familia de 4 Dominantes (enlazadas suavemente por grado conjunto -> I) y Sustitución Tritonal (V7 ↔ ♭II7 -> I)!
+ */
+function buildBebopL9FamilyTritoneBars(rootNote, modeKey = 'family', famIdx = 1) {
+    const resRoot = transposeChordRoot(rootNote, 5); // V7 -> Imaj7
+    const triRoot = transposeChordRoot(rootNote, 6); // ♭II7 (Tritono)
+    const r = getMidiFromNoteName(`${rootNote}4`);
+    const spDom = (semi, dir = null) => bebopSpell(r + semi, rootNote, 'dominant', dir);
+    const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
+    const packBar = (events, chRoot, sym, chType, scKey, tag, idx) => {
+        const packed = packEventsIntoExact44Bars(events, chRoot, sym, chType, scKey, tag);
+        return packed.map((b, j) => ({ ...b, barIndex: idx + j }));
+    };
+
+    if (modeKey === 'tritone') {
+        // Sustitución Tritonal (ej. C7 -> Gb7 -> Fmaj7): arpegia ♭II7 (♭5–♭7–♭9–3) y resuelve por semitono a 1 de I!
+        const b1 = [6, 10, 13, 16, 13, 10, 8, 6];
+        const d1 = ['b', 'b', 'b', null, 'b', 'b', 'b', 'b'];
+        const l1 = ['1*', '3*', '5*', '♭7*', '5*', '3*', '9*', '1*'];
+        const ev2 = [
+            { type: 'note', concertNote: spRes(5), duration: '2n', slots: 4, isTarget: true, degreeLabel: '1 (Res)' },
+            { type: 'rest', duration: '2n', slots: 4 }
+        ];
+        return [
+            ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, d1[i]), duration: '8n', slots: 1, isTarget: i <= 3 || i === 7, degreeLabel: l1[i] })), rootNote, '7alt', '7', 'mixolydian', `Tritono ${triRoot}7`, 0),
+            ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', 'Res. ♭II→I (½ tono)', 1)
+        ];
+    }
+
+    // Familia de 4 Dominantes (ej. C7 ↔ Eb7 sobre C♯°7): conecta 3–5–♭7 de V7 con 1–♭7–6–5 de su hermana a 3.ªm y resuelve a 3 de I!
+    const sisRoot = transposeChordRoot(rootNote, 3);
+    const b1 = [4, 7, 10, 13, 15, 13, 12, 10];
+    const d1 = [null, null, 'b', 'b', 'b', 'b', null, 'b'];
+    const l1 = ['3', '5', '♭7', '♭9', '1*(♯9)', '♭7*', '6*', '♭7'];
+    const ev2 = [
+        { type: 'note', concertNote: spRes(9), duration: '2n', slots: 4, isTarget: true, degreeLabel: '3 (Res)' },
+        { type: 'rest', duration: '2n', slots: 4 }
+    ];
+    return [
+        ...packBar(b1.map((s, i) => ({ type: 'note', concertNote: spDom(s, d1[i]), duration: '8n', slots: 1, isTarget: i === 0 || i === 4 || i === 7, degreeLabel: l1[i] })), rootNote, '7', '7', 'mixolydian', `${rootNote}7 ↔ ${sisRoot}7`, 0),
+        ...packBar(ev2, resRoot, 'maj7', 'maj7', 'ionian', 'Res. ♭7→3 (½ tono)', 1)
+    ];
+}
+
+/**
+ * Builds the 4 "Get Out of Trouble" phrases (5, 4, 3, 2) or chained —
+ * MELODICALLY CONNECTED (zero awkward 6th leaps!) and resolving smoothly by half-step/step to Imaj7!
  */
 function buildBarryTroublePhraseEvents(rootNote, phraseKey) {
     const r = getMidiFromNoteName(`${rootNote}4`);
+    const resRoot = transposeChordRoot(rootNote, 5);
     const sp = (semi, dir = null) => bebopSpell(r + semi, rootNote, 'dominant', dir);
+    const spRes = (semi, dir = null) => bebopSpell(r + semi, resRoot, 'major', dir);
 
     const defs = {
-        '5': { title: 'Frase del 5 (5 → ♮7 → 1 → 4 → 3)', semis: [7, -1, 0, 5, 4], dirs: [null, '#', null, null, null], labels: ['5', '♮7', '1', '4', '3'], desc: 'Salta de 5.ª a ♮7 inferior, resuelve a 1, sube a 4 y aterriza en la 3.ª.' },
-        '4': { title: 'Frase del 4 (4 → 2 → ♯2 → 3)', semis: [5, 2, 3, 4], dirs: [null, null, '#', null], labels: ['4', '2', '♯2', '3'], desc: 'Encierro cromático directo desde la 4.ª hacia la 3.ª.' },
-        '3': { title: 'Frase del 3 (5 → 4 → 3 → 5↓ → ♮7 → 9)', semis: [7, 5, 4, -5, -1, 2], dirs: [null, null, null, null, '#', null], labels: ['5', '4', '3', '5↓', '♮7', '9'], desc: 'Desciende 5–4–3, pivota a la 5.ª grave y sube por ♮7 hasta la 9.ª.' },
-        '2': { title: 'Frase del 2 (5–4–3–2–♮7–1–♭9–9)', semis: [7, 5, 4, 2, -1, 0, 1, 2], dirs: [null, null, null, null, '#', null, 'b', null], labels: ['5', '4', '3', '2', '♮7', '1', '♭9', '9'], desc: 'Giro parkeriano que enlaza 5–4–3–2 con rodeo ♮7–1–♭9 hacia la 9.ª.' },
-        'chain': { title: 'Encadenamiento (5 → 4 → 3 → 2)', semis: [7, -1, 0, 5, 4, 2, 3, 4, -5, -1, 2, 1, 2], dirs: [null, '#', null, null, null, null, '#', null, null, '#', null, 'b', null], labels: ['5', '♮7', '1', '4', '3', '2', '♯2', '3', '5↓', '♮7', '9', '♭9', '9'], desc: 'Las 4 frases encadenadas en 2 compases exactos de 4/4.' }
+        '5': {
+            title: 'Frase del 5 (5–4–3–2–1–♮7–1–3 → I)',
+            semis: [7, 5, 4, 2, 0, -1, 0, 4],
+            dirs: [null, null, null, null, null, '#', null, null],
+            labels: ['5', '4', '3', '2', '1', '♮7', '1', '3'],
+            resSemi: 5, resLbl: '1 (Res)',
+            desc: 'Desciende desde la 5.ª con giro cromático 1–♮7–1 hacia la 3.ª y resuelve por semitono a la tónica de I.'
+        },
+        '4': {
+            title: 'Frase del 4 (4–2–♯2–3–5–♭7–6–5 → I)',
+            semis: [5, 2, 3, 4, 7, 10, 9, 7],
+            dirs: [null, null, '#', null, null, 'b', null, null],
+            labels: ['4', '2', '♯2', '3', '5', '♭7', '6', '5'],
+            resSemi: 9, resLbl: '3 (Res)',
+            desc: 'Encierro cromático desde la 4.ª hacia la 3.ª (4–2–♯2–3), continúa por arpegio 5–♭7–6–5 y resuelve a la 3.ª de I.'
+        },
+        '3': {
+            title: 'Frase del 3 (5–4–3–2–1–3–5–♭7 → I)',
+            semis: [7, 5, 4, 2, 0, 4, 7, 10],
+            dirs: [null, null, null, null, null, null, null, 'b'],
+            labels: ['5', '4', '3', '2', '1', '3', '5', '♭7'],
+            resSemi: 9, resLbl: '3 (Res)',
+            desc: 'Desciende 5–4–3–2–1, asciende arpegio 1–3–5–♭7 y resuelve por semitono descendente (♭7→3) hacia I.'
+        },
+        '2': {
+            title: 'Frase del 2 (5–4–3–2–1–♮7–♭9–3 → I)',
+            semis: [7, 5, 4, 2, 0, -1, 1, 4],
+            dirs: [null, null, null, null, null, '#', 'b', null],
+            labels: ['5', '4', '3', '2', '1', '♮7', '♭9', '3'],
+            resSemi: 5, resLbl: '1 (Res)',
+            desc: 'Giro bebop 5–4–3–2 con rodeo ♮7–♭9 hacia la 3.ª, resolviendo por semitono ascendente a la tónica de I.'
+        },
+        'chain': {
+            title: 'Encadenamiento (5 → 4 → 3 → 2 → I)',
+            semis: [7, 5, 4, 2, 3, 4, 7, 10, 9, 7, 5, 4, 2, 1, 2, 4],
+            dirs: [null, null, null, null, '#', null, null, 'b', null, null, null, null, null, 'b', null, null],
+            labels: ['5', '4', '3', '2', '♯2', '3', '5', '♭7', '6', '5', '4', '3', '2', '♭9', '9', '3'],
+            resSemi: 5, resLbl: '1 (Res)',
+            desc: 'Las 4 frases conectadas de forma continua y orgánica en 2 compases de 4/4 con resolución final a I.'
+        }
     };
     const d = defs[phraseKey] || defs['5'];
     const events = d.semis.map((s, i) => ({
         type: 'note', concertNote: sp(s, d.dirs[i]), duration: '8n', slots: 1,
         isTarget: i === 0 || i === d.semis.length - 1, degreeLabel: d.labels[i]
     }));
-    return { ...d, events };
+    const resBarEvents = [
+        { type: 'note', concertNote: spRes(d.resSemi), duration: '2n', slots: 4, isTarget: true, degreeLabel: d.resLbl },
+        { type: 'rest', duration: '2n', slots: 4 }
+    ];
+    return { ...d, events, resRoot, resBarEvents };
 }
 
 /**
@@ -2507,42 +2847,38 @@ function renderBebopView() {
                 </div>
             `;
         } else if (bebopLessonIdx === 5) {
-            // L6: Pivoting y Arpegios Importantes (I, V Menor, ♭VII)
-            const modeId = bebopFormulaId === 6 ? 6 : 5;
-            const evs = buildBarryFormulaEvents(bebopRoot, modeId, 1, '7', 'l5');
+            // L6: Pivoting, Importante Menor REAL (Vm7 sobre V7 -> I) y Arpegio sobre ♭VII (♭VIIΔ7 -> I)
             const vRoot = formatNoteName(transposeChordRoot(trRoot, 7), noteNamingMode);
-            barsToRender = packEventsIntoExact44Bars(evs, bebopRoot, '7', '7', 'mixolydian', modeId === 5 ? 'Pivoting' : `Imp. Menor (${vRoot}m7)`);
+            const b7Root = formatNoteName(transposeChordRoot(trRoot, 10), noteNamingMode);
+            const resLabel = formatNoteName(transposeChordRoot(trRoot, 5), noteNamingMode);
+            barsToRender = buildBebopL6Bars(bebopRoot, bebopL6ModeKey);
+            const l6Descs = {
+                pivot: `Sobre <strong>${rootLabel}7 → ${resLabel}Δ7</strong>: desciende desde la tónica y <strong>pivota una octava arriba</strong> en la 4.ª para mantener el registro cómodo y resolver <code>♭7 → 3</code>.`,
+                imp_min: `Sobre <strong>${rootLabel}7 → ${resLabel}Δ7</strong>: superpone el arpegio real del <strong>Importante Menor (${vRoot}m7 = 5–♭7–9–11)</strong>, resuelve la <code>11 → 3</code> y cierra <code>♭7 → 3</code> de ${resLabel}Δ7.`,
+                bvii: `Sobre <strong>${rootLabel}7 → ${resLabel}Δ7</strong>: superpone el arpegio mayor 7 sobre la ♭7 (<strong>${b7Root}Δ7 = ♭7–9–11–6</strong>) y desciende ordenadamente hacia la 5.ª de ${resLabel}Δ7.`
+            };
             stageBodyHtml = `
                 <div class="space-y-2">
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" class="pill-toggle-btn ${modeId === 5 ? 'active' : ''}" data-bebop-formula="5">5. Pivoting (Cambio de Octava)</button>
-                        <button type="button" class="pill-toggle-btn ${modeId === 6 ? 'active' : ''}" data-bebop-formula="6">6. Arpegio Pivote + Imp. Menor (${vRoot}m7)</button>
+                        <button type="button" class="pill-toggle-btn ${bebopL6ModeKey === 'pivot' ? 'active' : ''}" data-bebop-l6-mode="pivot">1. Pivoting (Cambio de Octava)</button>
+                        <button type="button" class="pill-toggle-btn ${bebopL6ModeKey === 'imp_min' ? 'active' : ''}" data-bebop-l6-mode="imp_min">2. Importante Menor (${vRoot}m7 → I)</button>
+                        <button type="button" class="pill-toggle-btn ${bebopL6ModeKey === 'bvii' ? 'active' : ''}" data-bebop-l6-mode="bvii">3. Arpegio sobre ♭VII (${b7Root}Δ7 → I)</button>
                     </div>
-                    <p class="text-xs theme-muted">Sobre <strong>${rootLabel}7</strong>: usa <strong>Pivoting</strong> para mantener el registro del instrumento y superpone el arpegio del <strong>Importante Menor (${vRoot}m7: 5–♭7–9–11)</strong>.</p>
+                    <p class="text-xs theme-muted">${l6Descs[bebopL6ModeKey] || l6Descs.imp_min}</p>
                 </div>
             `;
         } else if (bebopLessonIdx === 6) {
-            // L7: Disminuido sobre la 3.ª (4 inversiones) y Resoluciones (°7 -> I)
-            const rM = getMidiFromNoteName(`${bebopRoot}4`);
-            const invDefs = [
-                { name: '1.ª Posición (desde 3.ª)', semis: [4, 7, 10, 13, 12, 10, 9, 7], lbls: ['3', '5', '♭7', '♭9', '1', '♭7', '6', '5'] },
-                { name: '2.ª Posición (desde 5.ª)', semis: [7, 10, 13, 16, 14, 12, 10, 9], lbls: ['5', '♭7', '♭9', '3', '9', '1', '♭7', '6'] },
-                { name: '3.ª Posición (desde ♭7)', semis: [10, 13, 16, 19, 17, 16, 14, 12], lbls: ['♭7', '♭9', '3', '5', '11', '3', '9', '1'] },
-                { name: '4.ª Posición (Imp.Men + °7↓)', semis: [7, 10, 14, 17, 13, 10, 7, 4], lbls: ['5', '♭7', '9', '11', '♭9', '♭7', '5', '3'] }
-            ];
-            const inv = invDefs[bebopDimInvIdx] || invDefs[0];
-            const evs = inv.semis.map((s, i) => ({
-                type: 'note', concertNote: bebopSpell(rM + s, bebopRoot, 'dominant'),
-                duration: '8n', slots: 1, isTarget: i === 0 || i === 3 || i === 7, degreeLabel: inv.lbls[i]
-            }));
-            barsToRender = packEventsIntoExact44Bars(evs, bebopRoot, '7', '7', 'mixolydian', inv.name.slice(0, 14));
+            // L7: Las 4 Inversiones del Disminuido sobre la 3.ª + Imp. Menor + °7↓, TODAS resolviendo a Imaj7!
+            const l7Data = buildBebopL7DimBars(bebopRoot, bebopDimInvIdx);
+            barsToRender = l7Data.bars;
             const thirdRoot = formatNoteName(transposeChordRoot(trRoot, 4), noteNamingMode);
+            const resLabel = formatNoteName(transposeChordRoot(trRoot, 5), noteNamingMode);
             stageBodyHtml = `
                 <div class="space-y-2">
                     <div class="flex flex-wrap gap-1.5">
-                        ${invDefs.map((d, i) => `<button type="button" class="pill-toggle-btn ${i === bebopDimInvIdx ? 'active' : ''}" data-bebop-dim-inv="${i}">${d.name}</button>`).join('')}
+                        ${l7Data.invDefs.map((d, i) => `<button type="button" class="pill-toggle-btn ${i === bebopDimInvIdx ? 'active' : ''}" data-bebop-dim-inv="${i}">${d.name}</button>`).join('')}
                     </div>
-                    <p class="text-xs theme-muted">Sobre <strong>${rootLabel}7</strong>: arpegia el disminuido sobre la 3.ª (<strong>${thirdRoot}°7</strong>) y resuelve hacia los tonos del acorde de tónica.</p>
+                    <p class="text-xs theme-muted">Sobre <strong>${rootLabel}7 → ${resLabel}Δ7</strong>: arpegia el disminuido sobre la 3.ª (<strong>${thirdRoot}°7</strong>: <code>3–5–♭7–♭9</code>) con ortografía exacta de <code>♭9</code> y resolución por semitono hacia <strong>${resLabel}Δ7</strong>.</p>
                 </div>
             `;
         } else if (bebopLessonIdx === 7) {
@@ -2576,41 +2912,35 @@ function renderBebopView() {
                 </div>
             `;
         } else if (bebopLessonIdx === 8) {
-            // L9: Familia de 4 Dominantes, Tritono y Frases de Saltos (5-4-3-2)
+            // L9: Familia de 4 Dominantes, Sustitución Tritonal y Frases 5–4–3–2 (TODAS conectadas y resolviendo a I!)
             const fam = BARRY_DIM_FAMILIES[bebopDimFamilyIdx] || BARRY_DIM_FAMILIES[1];
-            const showPhrase = ['5', '4', '3', '2', 'chain'].includes(bebopPhraseKey) && bebopExtraRuleIdx === 1;
-            if (showPhrase) {
+            const triLabel = formatNoteName(transposeChordRoot(trRoot, 6), noteNamingMode);
+            const resLabel = formatNoteName(transposeChordRoot(trRoot, 5), noteNamingMode);
+            if (bebopL9ModeKey === 'phrases') {
                 const phr = buildBarryTroublePhraseEvents(bebopRoot, bebopPhraseKey);
-                barsToRender = packEventsIntoExact44Bars(phr.events, bebopRoot, '7', '7', 'mixolydian', phr.title.slice(0, 16));
+                const vBars = packEventsIntoExact44Bars(phr.events, bebopRoot, '7', '7', 'mixolydian', phr.title.slice(0, 16));
+                const rBars = packEventsIntoExact44Bars(phr.resBarEvents, phr.resRoot, 'maj7', 'maj7', 'ionian', 'Res. a I').map((b, j) => ({ ...b, barIndex: vBars.length + j }));
+                barsToRender = [...vBars, ...rBars];
             } else {
-                const d0 = getMidiFromNoteName(`${fam.dominants[0]}4`);
-                const d1 = getMidiFromNoteName(`${fam.dominants[1]}4`);
-                const evs = [
-                    { type: 'note', concertNote: bebopSpell(d0 + 10, fam.dominants[0], 'dominant'), duration: '8n', slots: 1, isTarget: false, degreeLabel: '♭7' },
-                    { type: 'note', concertNote: bebopSpell(d0 + 9, fam.dominants[0], 'dominant'), duration: '8n', slots: 1, isTarget: false, degreeLabel: '6' },
-                    { type: 'note', concertNote: bebopSpell(d0 + 7, fam.dominants[0], 'dominant'), duration: '8n', slots: 1, isTarget: true, degreeLabel: '5' },
-                    { type: 'note', concertNote: bebopSpell(d1 + 2, fam.dominants[1], 'dominant'), duration: '8n', slots: 1, isTarget: true, degreeLabel: '9*' },
-                    { type: 'note', concertNote: bebopSpell(d1 + 0, fam.dominants[1], 'dominant'), duration: '8n', slots: 1, isTarget: true, degreeLabel: '1*' },
-                    { type: 'note', concertNote: bebopSpell(d1 - 2, fam.dominants[1], 'dominant'), duration: '8n', slots: 1, isTarget: false, degreeLabel: '♭7*' },
-                    { type: 'note', concertNote: bebopSpell(d1 - 3, fam.dominants[1], 'dominant'), duration: '8n', slots: 1, isTarget: false, degreeLabel: '6*' },
-                    { type: 'note', concertNote: bebopSpell(d0 + 5, fam.dominants[0], 'dominant'), duration: '8n', slots: 1, isTarget: true, degreeLabel: 'Res' }
-                ];
-                barsToRender = packEventsIntoExact44Bars(evs, fam.dominants[0], '7', '7', 'mixolydian', `${fam.dominants[0]}7→${fam.dominants[1]}7`);
+                barsToRender = buildBebopL9FamilyTritoneBars(bebopRoot, bebopL9ModeKey, bebopDimFamilyIdx);
             }
             stageBodyHtml = `
                 <div class="space-y-2">
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" class="pill-toggle-btn ${bebopExtraRuleIdx === 0 ? 'active' : ''}" data-bebop-rule="0">🔁 Familia 4 Dominantes / Tritono</button>
-                        <button type="button" class="pill-toggle-btn ${bebopExtraRuleIdx === 1 ? 'active' : ''}" data-bebop-rule="1">🎯 Frases de Saltos (5–4–3–2)</button>
+                        <button type="button" class="pill-toggle-btn ${bebopL9ModeKey === 'family' ? 'active' : ''}" data-bebop-l9-mode="family">🔁 Familia 4 Dominantes → I</button>
+                        <button type="button" class="pill-toggle-btn ${bebopL9ModeKey === 'tritone' ? 'active' : ''}" data-bebop-l9-mode="tritone">⚡ Sust. Tritonal (${rootLabel}7 ↔ ${triLabel}7 → ${resLabel}Δ7)</button>
+                        <button type="button" class="pill-toggle-btn ${bebopL9ModeKey === 'phrases' ? 'active' : ''}" data-bebop-l9-mode="phrases">🎯 Frases 5–4–3–2 → I</button>
                     </div>
-                    ${bebopExtraRuleIdx === 0 ? `
+                    ${bebopL9ModeKey === 'family' ? `
                         <div class="flex flex-wrap gap-1.5">
                             ${BARRY_DIM_FAMILIES.map((f, i) => `<button type="button" class="pill-toggle-btn ${i === bebopDimFamilyIdx ? 'active' : ''}" data-bebop-dim-fam="${i}">${f.dimName.split(' (')[0]} → ${f.dominants.map(x => x + '7').join('·')}</button>`).join('')}
                         </div>
-                        <p class="text-xs theme-muted"><strong>Tritonos:</strong> ${fam.tritonePairs}</p>
+                        <p class="text-xs theme-muted"><strong>Tritonos de la familia:</strong> ${fam.tritonePairs} · Enlace melódico fluido hacia <strong>${resLabel}Δ7</strong>.</p>
+                    ` : bebopL9ModeKey === 'tritone' ? `
+                        <p class="text-xs theme-muted">Superpone el arpegio del sustituto tritonal <strong>${triLabel}7</strong> sobre <strong>${rootLabel}7</strong> resolviendo por semitono descendente hacia la tónica de <strong>${resLabel}Δ7</strong>.</p>
                     ` : `
                         <div class="flex flex-wrap gap-1.5">
-                            ${[['5', 'Frase 5'], ['4', 'Frase 4'], ['3', 'Frase 3'], ['2', 'Frase 2'], ['chain', '🔗 5→4→3→2']].map(([k, l]) => `<button type="button" class="pill-toggle-btn ${k === bebopPhraseKey ? 'active' : ''}" data-bebop-phrase="${k}">${l}</button>`).join('')}
+                            ${[['5', 'Frase 5 → I'], ['4', 'Frase 4 → I'], ['3', 'Frase 3 → I'], ['2', 'Frase 2 → I'], ['chain', '🔗 Cadena 5→4→3→2 → I']].map(([k, l]) => `<button type="button" class="pill-toggle-btn ${k === bebopPhraseKey ? 'active' : ''}" data-bebop-phrase="${k}">${l}</button>`).join('')}
                         </div>
                         <p class="text-xs theme-muted"><strong>${buildBarryTroublePhraseEvents(bebopRoot, bebopPhraseKey).title}:</strong> ${buildBarryTroublePhraseEvents(bebopRoot, bebopPhraseKey).desc}</p>
                     `}
@@ -3074,6 +3404,12 @@ function renderBebopView() {
     });
     rootEl.querySelectorAll('[data-bebop-dim-inv]').forEach(btn => {
         btn.addEventListener('click', () => { bebopDimInvIdx = parseInt(btn.dataset.bebopDimInv, 10) || 0; renderBebopView(); });
+    });
+    rootEl.querySelectorAll('[data-bebop-l6-mode]').forEach(btn => {
+        btn.addEventListener('click', () => { bebopL6ModeKey = btn.dataset.bebopL6Mode || 'imp_min'; renderBebopView(); });
+    });
+    rootEl.querySelectorAll('[data-bebop-l9-mode]').forEach(btn => {
+        btn.addEventListener('click', () => { bebopL9ModeKey = btn.dataset.bebopL9Mode || 'family'; renderBebopView(); });
     });
     rootEl.querySelectorAll('[data-bebop-diatonic-drill]').forEach(btn => {
         btn.addEventListener('click', () => { bebopDiatonicDrillKey = btn.dataset.bebopDiatonicDrill || 'triads'; renderBebopView(); });
