@@ -151,15 +151,106 @@ function initSalamanderPiano(bus) {
     }
 }
 
-function ensureAudioUnlocked() {
+let iosAudioUnlocked = false;
+let iosSilentAudioEl = null;
+let initAudioPromise = null;
+
+function isIOSDevice() {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * Bulletproof iPhone / iOS Safari & Chrome WebKit audio unlock:
+ * 1. Switches iOS audio session to 'playback' (so sound works EVEN with the iPhone side mute switch ON!).
+ * 2. Plays a 1-sample silent HTML5 <audio playsinline> WAV synchronously on user gesture (iOS 12-18).
+ * 3. Resumes the raw Web AudioContext synchronously and triggers a 1-sample silent AudioBufferSourceNode.
+ */
+function unlockIOSAudioSessionSync() {
     try {
-        if (typeof Tone !== 'undefined' && Tone.context && Tone.context.state !== 'running') {
-            Tone.start().catch(() => {});
-            if (typeof Tone.context.resume === 'function') {
-                Tone.context.resume().catch(() => {});
+        if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+        }
+    } catch (_) { /* ignore */ }
+
+    if (isIOSDevice() && !iosAudioUnlocked && typeof document !== 'undefined') {
+        try {
+            if (!iosSilentAudioEl) {
+                iosSilentAudioEl = document.createElement('audio');
+                iosSilentAudioEl.setAttribute('playsinline', '');
+                iosSilentAudioEl.setAttribute('webkit-playsinline', '');
+                iosSilentAudioEl.preload = 'auto';
+                // Valid 44-byte silent PCM WAV (switches iOS WebKit to Playback audio session!)
+                iosSilentAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+            }
+            const p = iosSilentAudioEl.play();
+            if (p && typeof p.then === 'function') {
+                p.then(() => { iosAudioUnlocked = true; }).catch(() => {});
+            } else {
+                iosAudioUnlocked = true;
+            }
+        } catch (_) { /* ignore */ }
+    }
+
+    try {
+        if (typeof Tone !== 'undefined' && Tone.context) {
+            const rawCtx = Tone.context.rawContext || Tone.context._context || Tone.context;
+            if (rawCtx && rawCtx.state !== 'running' && typeof rawCtx.resume === 'function') {
+                rawCtx.resume().catch(() => {});
+            }
+            if (rawCtx && typeof rawCtx.createBuffer === 'function' && typeof rawCtx.createBufferSource === 'function') {
+                const buf = rawCtx.createBuffer(1, 1, 22050);
+                const src = rawCtx.createBufferSource();
+                src.buffer = buf;
+                src.connect(rawCtx.destination);
+                src.start(0);
             }
         }
     } catch (_) { /* ignore */ }
+}
+
+function ensureAudioUnlocked() {
+    unlockIOSAudioSessionSync();
+    try {
+        if (typeof Tone !== 'undefined' && Tone.context) {
+            const rawCtx = Tone.context.rawContext || Tone.context._context;
+            if (Tone.context.state !== 'running' || (rawCtx && rawCtx.state !== 'running')) {
+                Tone.start().catch(() => {});
+                if (typeof Tone.context.resume === 'function') {
+                    Tone.context.resume().catch(() => {});
+                }
+                if (rawCtx && typeof rawCtx.resume === 'function') {
+                    rawCtx.resume().catch(() => {});
+                }
+            }
+        }
+    } catch (_) { /* ignore */ }
+}
+
+// Global capture-phase gesture unlock for iPhone / iPad / Android (re-arms if iOS interrupts audio!)
+if (typeof document !== 'undefined') {
+    const onFirstUserGesture = () => {
+        unlockIOSAudioSessionSync();
+        if (!isAudioReady) {
+            initAudio().catch(() => {});
+        } else {
+            ensureAudioUnlocked();
+        }
+    };
+    ['touchstart', 'touchend', 'pointerdown', 'click'].forEach(evt => {
+        document.addEventListener(evt, onFirstUserGesture, { capture: true, passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            iosAudioUnlocked = false;
+        }
+    });
+}
+
+// Alias used by app.js, bebop.js, backingTrack.js, guidedMode.js, repertoire.js, languageTools.js & help.js!
+function initializeAudio() {
+    return initAudio();
 }
 
 /**
@@ -201,13 +292,16 @@ function triggerCompChord(notes, duration, time, velocity = 0.30) {
 }
 
 function initAudio() {
+    unlockIOSAudioSessionSync();
     if (isAudioReady) {
         ensureAudioUnlocked();
         return Promise.resolve();
     }
-    return Tone.start().then(() => {
+    if (initAudioPromise) return initAudioPromise;
+    initAudioPromise = Tone.start().then(() => {
         if (isAudioReady) return;
         isAudioReady = true;
+        initAudioPromise = null;
 
         const mobile = isMobileAudioDevice();
 
@@ -314,7 +408,10 @@ function initAudio() {
             audioStatus.textContent = '✓ Audio activado (Piano de Cola + Contrabajo)';
             audioStatus.classList.add('audio-ready');
         }
+    }).catch(() => {
+        initAudioPromise = null;
     });
+    return initAudioPromise;
 }
 
 function changeSynth(soundType) {
