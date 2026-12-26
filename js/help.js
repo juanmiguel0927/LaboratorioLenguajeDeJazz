@@ -68,7 +68,7 @@ function getGlossaryContent() {
         <ul>
             <li><strong>7 Resoluciones Mayores:</strong> <em>Resolución de #2</em> (<code>#2–3–1</code>), <em>de ♭3</em> (<code>♭3–2–1</code>), <em>de 4</em> (<code>4–#2–3–1</code>), <em>de #4</em> (<code>3–4–#4–5–#2–3–1</code>), <em>de ♭5</em> (<code>♭5–4–#2–3–1</code>), <em>de ♭7 v1</em> (<code>♭7–5</code>) y <em>de ♭7 v2</em> (<code>♭7–6–5</code>).</li>
             <li><strong>4 Resoluciones Menores:</strong> <em>Resolución de 2</em> (<code>2–♭3–1</code>), <em>de ♭5</em> (<code>♭5–5–♭3</code>), <em>de ♭7</em> (<code>♭7–6–5–♭3</code>) y <em>de 6</em> (<code>6–♭7–♭3</code>).</li>
-            <li><strong>Aplicación Universal en Tiempos 1, 2, 3 y 4:</strong> Cada resolución muestra su nombre y fórmula exacta, funciona sobre <strong>cualquier tipo de acorde</strong> y acomoda automáticamente la partitura (con anacrusa) para llegar a la nota objetivo en el tiempo elegido. Integradas en el <strong>Plan Guiado (11/11)</strong>, <strong>Repertorio</strong> y <strong>Oído</strong>.</li>
+            <li><strong>Aplicación Universal y Rotación Guiada en Tiempos 1, 2, 3 y 4:</strong> Cada resolución muestra su nombre y fórmula exacta, funciona sobre <strong>cualquier tipo de acorde</strong>, alumbra cada nota en tiempo real en el pentagrama y en <strong>Piano / Guitarra / Requinto</strong>, y acomoda automáticamente la notación (con anacrusa). En <strong>Práctica Guiada (Paso D)</strong> rota automáticamente <strong>4 repeticiones por cada tiempo (1–4), grado objetivo y resolución</strong> antes de avanzar al siguiente sub-tema, e integra 100 % en <strong>Repertorio</strong> y <strong>Oído</strong>.</li>
         </ul>
 
         <h2>5. Metodología Bebop (12 Lecciones · 55 Sub-temas)</h2>
@@ -81,17 +81,17 @@ function getGlossaryContent() {
             <li><strong>Extensión Bebop (L10) y Movimiento Perpetuo / Enlaces Simétricos (L11–L12):</strong> <em>Deflexión en la 5.ª</em>, extensión desde <code>♭7</code> (<code>♭VIIΔ9</code>), <em>Encierros</em>, <em>Giros (Turns)</em> y <em>Spins</em>, <strong>Movimiento Perpetuo</strong> (<code>ii7 → V7♭9</code> por ciclo de 4.ªs), <strong>Calistenia Bebop</strong> e injertos de <strong>Disminuida ST (<code>V7♭9</code>)</strong> y <strong>Tonos Enteros (<code>V7♯5</code>)</strong>.</li>
         </ul>
 
-        <h2>5. Repertorio, Solos Orgánicos, Lead Sheet, Swing Feel y MIDI</h2>
+        <h2>6. Repertorio, Solos Orgánicos, Lead Sheet, Swing Feel y MIDI</h2>
         <ul>
             <li><strong>Solos Orgánicos Compás a Compás:</strong> El generador conecta cada compás con el siguiente mediante seguimiento continuo de registro (octavación inteligente), conducción de voces por semitono/tono (<code>±1/±2</code> st) en la barra de compás y respiración natural cada 4 compases.</li>
             <li><strong>Lead Sheet Sincronizado y Paso a Paso:</strong> Partitura real (4 compases/sistema en PC, 2 compases grandes en celular) con nombre de nota, intervalo debajo sin solapar, tiempos <code>1 2 3 4</code>, barras de repetición (<code>||: :||</code>), casillas (<code>1. / 2.</code>), cursor en tiempo real, <strong>Contador Visual de Tiempos</strong> (Tiempo 1 destacado) y avance manual <strong>⏮ Nota / Nota ⏭</strong>.</li>
             <li><strong>Modo 1 SÍ / 1 NO (y Viceversa), Fantasma, Swing y MIDI:</strong> La 1.ª vuelta suena completa; la 2.ª alterna compases pares/impares; la 3.ª invierte. Incluye <strong>👻 Fantasma</strong>, <strong>Swing Feel (50% · 60% · 66%)</strong>, <strong>Bucle A–B</strong> con <code>+5 BPM</code>, regeneración de frases (<code>🎲 F1, F2...</code>), cadencias <strong>ii–V–I en 12 tonos</strong> y exportación <strong>PDF</strong> y <strong>MIDI (.mid)</strong>.</li>
         </ul>
 
-        <h2>6. Piano, Mástil de Guitarra / Requinto, Oído Acumulativo y Pantalla Completa</h2>
+        <h2>7. Piano, Mástil de Guitarra / Requinto, Oído Acumulativo y Pantalla Completa</h2>
         <ul>
             <li><strong>Visualizador Unificado (Octava Exacta):</strong> Alterna entre <strong>🎹 Piano (C3–C6)</strong>, <strong>🎸 Guitarra (E–A–D–G–B–E)</strong>, <strong>🎸 Requinto (A–D–G–C–E–A, transpositor +5 st / 4.ª justa arriba)</strong> o <strong>Ambos</strong>. Organizado en <strong>5 Zonas del mástil</strong> con digitación ergonómica (<code>1–4</code>) y cuerda al aire opcional; al tocar una tecla o traste alumbra la altura exacta en el pentagrama.</li>
-            <li><strong>Oído Estrictamente Acumulativo:</strong> En Práctica Guiada evalúa únicamente lo estudiado hasta tu lección actual (Escalas, Combinaciones, Aproximaciones y los 12 niveles Bebop) y suma contenidos conforme avanzas.</li>
+            <li><strong>Oído Estrictamente Acumulativo:</strong> En Práctica Guiada evalúa únicamente lo estudiado hasta tu lección actual (Escalas, Combinaciones, Aproximaciones, Resoluciones Blues y los 12 niveles Bebop) y suma contenidos conforme avanzas.</li>
             <li><strong>Pantalla Completa y Progreso/DOFA:</strong> Botón <strong>⛶ Pantalla Completa</strong> en escritorio; en celular se activa automáticamente al dar Play y sale al pulsar Detener o <strong>✕ Salir</strong>. Revisa tu avance, gamificación, gráficos y <strong>Matriz DOFA</strong> en cualquier momento.</li>
         </ul>
     `;

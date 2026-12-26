@@ -316,23 +316,23 @@ const APPROACH_DEFINITIONS = {
 const TOUR_STEPS = [
     {
         selector: '#guided-mode-header-btn',
-        content: '<h3>1. Práctica Guiada Automática (24 Lecciones · 100 % Cobertura)</h3><p>Programa progresivo en 4 niveles × 6 lecciones. Cada sesión te guía por <strong>7 pasos (A · Escala → B · Combinaciones → C · Aproximaciones → D · Resoluciones Blues → E · Bebop con 55 sub-temas → F · Oído Acumulativo → G · Tema Completo con solos orgánicos)</strong> y permite <strong>Reiniciar Lección, Nivel o Todo</strong>.</p>'
+        content: '<h3>1. Práctica Guiada Automática (24 Lecciones · 100 % Cobertura)</h3><p>Programa organizado en 4 niveles × 6 lecciones. Cada sesión recorre <strong>7 pasos coherentes y todos sus sub-temas</strong>: <strong>A · Escalas</strong> → <strong>B · Combinaciones (ida y vuelta)</strong> → <strong>C · Aproximaciones (rotación automática 4 reps × grados × tiempos 1–4)</strong> → <strong>D · Resoluciones Blues (11 fórmulas con rotación automática 4 reps × grados × tiempos 1–4)</strong> → <strong>E · Bebop (12 lecciones · 55 sub-temas)</strong> → <strong>F · Oído Acumulativo</strong> → <strong>G · Tema Completo</strong>, con opción de <strong>Reiniciar Lección, Nivel o Todo</strong>.</p>'
     },
     {
         selector: 'nav[aria-label="Navegación principal"]',
-        content: '<h3>2. Siete Áreas del Lenguaje de Jazz</h3><p><strong>Escalas</strong> (28 modos), <strong>Tonos y Combinaciones</strong> (42 pares + 9 ritmos), <strong>Aproximaciones</strong> (23 patrones), <strong>Resoluciones Blues</strong> (11 fórmulas: 7 mayores y 4 menores con nombre y fórmula en tiempos 1–4 sobre cualquier acorde), <strong>Bebop</strong> (12 lecciones · 55 sub-temas), <strong>Repertorio</strong> (100 estándares con solos orgánicos y Paso a Paso) y <strong>Oído</strong> acumulativo.</p>'
+        content: '<h3>2. Siete Áreas del Lenguaje de Jazz</h3><p><strong>Escalas</strong> (28 modos en 4 sistemas), <strong>Tonos y Combinaciones</strong> (42 pares + 9 ritmos), <strong>Aproximaciones</strong> (23 patrones), <strong>Resoluciones Blues</strong> (11 fórmulas: 7 mayores y 4 menores con nombre, fórmula y tiempos 1–4 sobre cualquier acorde), <strong>Bebop</strong> (12 lecciones · 55 sub-temas), <strong>Repertorio</strong> (100 estándares con solos orgánicos y Paso a Paso) y <strong>Oído</strong> acumulativo.</p>'
     },
     {
         selector: '#chord-scales-view',
-        content: '<h3>3. Partitura, Piano, Mástil (Guitarra / Requinto) y Contador Visual</h3><p>Visualiza cada ejercicio en partitura VexFlow con <strong>Contador Visual de Tiempos (1–2–3–4)</strong> y alterna entre <strong>🎹 Piano</strong>, <strong>🎸 Guitarra (5 Zonas con digitación ergonómica)</strong>, <strong>🎸 Requinto (transpositor +5 st)</strong> o <strong>Ambos</strong>. Toca cualquier tecla o traste para alumbrar la altura exacta en el pentagrama.</p>'
+        content: '<h3>3. Partitura Viva, Piano, Mástil (Guitarra / Requinto) y Contador Visual</h3><p>Cada nota se <strong>alumbra en tiempo real en el pentagrama</strong> y en el visualizador unificado: <strong>🎹 Piano</strong>, <strong>🎸 Guitarra (5 Zonas con digitación ergonómica)</strong>, <strong>🎸 Requinto (transpositor +5 st)</strong> o <strong>Ambos</strong>, junto al <strong>Contador Visual de Tiempos (1–2–3–4)</strong>. Al tocar una tecla o traste alumbra su altura exacta en el pentagrama.</p>'
     },
     {
         selector: '#control-panel-tour',
-        content: '<h3>4. Armonía, Instrumento Transpositor y Audio</h3><p>Selecciona acorde o progresión, las 28 escalas (4 sistemas), instrumento (<strong>Concert C, Saxo Bb/Eb, Guitarra, Requinto +5 st, Clave de Fa</strong>), cifrado americano o Do-Re-Mi, <strong>Piano de Cola / Rhodes / Vibráfono / Saxo</strong>, barra de reproducción unificada y sección rítmica limpia (Acordes + Contrabajo + Batería).</p>'
+        content: '<h3>4. Armonía, Instrumento Transpositor, Volumen y Audio</h3><p>Selecciona acorde o progresión, las 28 escalas, instrumento (<strong>Concert C, Saxo Bb/Eb, Guitarra, Requinto +5 st, Clave de Fa</strong>), cifrado americano o Do-Re-Mi, <strong>Piano de Cola / Rhodes / Vibráfono / Saxo</strong>, <strong>Volumen Maestro (25%–200%)</strong> y sección rítmica limpia (Acordes + Contrabajo + Batería) optimizada para PC, Android y iPhone.</p>'
     },
     {
         selector: '#header-analytics-btn',
-        content: '<h3>5. Progreso, Gamificación y Matriz DOFA</h3><p>Revisa tu rango, XP, rachas, insignias, gráficos de Donut y Barras por área (incluyendo las <strong>12 lecciones Bebop</strong>), tu <strong>Matriz DOFA</strong> automática (Fortalezas, Oportunidades, Debilidades y Amenazas) y controles de reinicio.</p>'
+        content: '<h3>5. Progreso, Gamificación y Matriz DOFA</h3><p>Revisa tu rango, XP, rachas, insignias, gráficos de Donut y Barras por área (incluyendo <strong>11 Resoluciones Blues</strong> y las <strong>12 lecciones Bebop</strong>), tu <strong>Matriz DOFA</strong> automática y controles de reinicio.</p>'
     },
     {
         selector: '#print-pdf-btn',
@@ -344,6 +344,6 @@ const TOUR_STEPS = [
     },
     {
         selector: '#glossary-btn',
-        content: '<h3>8. Glosario Interactivo</h3><p>Consulta en cualquier momento la definición detallada de las 12 lecciones Bebop (Importante Menor, Deflexión, Spins, Movimiento Perpetuo, Enlaces Simétricos, Ligado), siglas con audio (SA, SB, CA, CB, DCA, DCB, WA, WB), Requinto, Swing Feel, Compás Fantasma y solos orgánicos.</p>'
+        content: '<h3>8. Glosario Interactivo</h3><p>Consulta la definición detallada de las <strong>11 Resoluciones Blues</strong>, las <strong>12 lecciones Bebop</strong> (Importante Menor, Deflexión, Spins, Movimiento Perpetuo, Enlaces Simétricos, Ligado), siglas con audio (SA, SB, CA, CB, DCA, DCB, WA, WB), Requinto, Swing Feel, Compás Fantasma y solos orgánicos.</p>'
     }
 ];

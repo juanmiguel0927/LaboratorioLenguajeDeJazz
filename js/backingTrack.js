@@ -202,14 +202,14 @@ function getBackingChordList() {
         };
     }
 
-    // In Guided Mode Step C (Aproximaciones): stay on the active chord while practicing 4 reps of each (degree × beat) pair!
-    if (typeof guidedActive !== 'undefined' && guidedActive && typeof guidedMicroStep !== 'undefined' && guidedMicroStep === 2 && typeof getUniqueChordsFromTune === 'function' && typeof GUIDED_CURRICULUM !== 'undefined') {
+    // In Guided Mode Step C (Aproximaciones) or Step D (Resoluciones Blues): stay on the active chord while practicing 4 reps of each (degree × beat) pair!
+    if (typeof guidedActive !== 'undefined' && guidedActive && typeof guidedMicroStep !== 'undefined' && (guidedMicroStep === 2 || guidedMicroStep === 3) && typeof getUniqueChordsFromTune === 'function' && typeof GUIDED_CURRICULUM !== 'undefined') {
         const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
         const tune = lesson && typeof REPERTOIRE_TUNES !== 'undefined' ? REPERTOIRE_TUNES.find(t => t.id === lesson.tuneId) : null;
         const tuneChords = tune ? getUniqueChordsFromTune(tune) : [];
         const activeChord = tuneChords[guidedTuneChordIdx] || tuneChords[0];
         if (activeChord) {
-            return { source: 'guided-approach', bars: [activeChord] };
+            return { source: guidedMicroStep === 3 ? 'guided-blues' : 'guided-approach', bars: [activeChord] };
         }
     }
 
@@ -459,6 +459,8 @@ function triggerBackingStep(time) {
         // Schedule bar audio IMMEDIATELY in lookAhead (150ms BEFORE `time`!) so Beat 1 NEVER fires late or stutters!
         if (source === 'guided-approach' && typeof advanceGuidedApproachBarStep === 'function') {
             advanceGuidedApproachBarStep(melodyAllowedThisBar, time);
+        } else if (source === 'guided-blues' && typeof advanceGuidedBluesBarStep === 'function') {
+            advanceGuidedBluesBarStep(melodyAllowedThisBar, time);
         } else {
             if (source === 'guided-chords' && typeof setSharedSingleChordHarmony === 'function') {
                 const tonesActiveNow = document.getElementById('tab-chord-tones')?.classList.contains('active');

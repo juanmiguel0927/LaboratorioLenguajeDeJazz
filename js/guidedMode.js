@@ -4,9 +4,11 @@
 
 let guidedActive = false;
 let guidedLessonIndex = 0;    // 0..23 (24 lessons)
-let guidedMicroStep = 0;      // 0: Escala, 1: Combinaciones, 2: Aproximación, 3: Oído, 4: Tema
+let guidedMicroStep = 0;      // 0: Escala, 1: Comb., 2: Aprox., 3: Blues, 4: Bebop, 5: Oído, 6: Tema
 let guidedScaleSubIdx = 0;    // Index within lesson.scales when a lesson has 2+ scales
 let guidedComboSubIdx = 0;    // Index within lesson.combos (always 2 inverse pairs, e.g. 1-3 & 3-1)
+let guidedBluesSubIdx = 0;    // Index within the current lesson's Blues Resolutions (covers all 11!)
+let guidedBluesSubDone = {};  // { 'major-0': true, ... } persisted in localStorage
 let guidedBebopSubIdx = 0;    // Index within the current lesson's Bebop sub-items (covers all 55 sub-items!)
 let guidedBebopSubDone = {};  // { bh1_dom: true, ... } persisted in localStorage
 let guidedShowFullMap = false;
@@ -63,6 +65,13 @@ let guidedApproachBeatPos = 0;     // Cursor inside prog.beats
 let guidedApproachRepCount = 0;    // 1..4 repetitions on current (target, beat) before advancing!
 let guidedApproachCycleAbort = false;
 let guidedApproachCycleRunning = false;
+let guidedBluesTargetIdx = 0;      // Active target index (0..6 -> T1..T13) for Step D (Blues)
+let guidedBluesBeatIdx = 0;        // Active beat index (0..3 -> Beats 1..4) for Step D (Blues)
+let guidedBluesTargetPos = 0;      // Cursor inside prog.targetIndices for Step D (Blues)
+let guidedBluesBeatPos = 0;        // Cursor inside prog.beats for Step D (Blues)
+let guidedBluesRepCount = 0;       // 1..4 repetitions on current (bluesRes, target, beat) before advancing!
+let guidedBluesCycleAbort = false;
+let guidedBluesCycleRunning = false;
 let activeGuidedLessonConstraint = null;
 
 function getUniqueChordsFromTune(tune) {
@@ -353,10 +362,13 @@ function loadGuidedProgress() {
     try {
         const saved = localStorage.getItem('jazzLabGuided24');
         if (saved) guidedCompletedLessons = JSON.parse(saved) || {};
+        const savedBlues = localStorage.getItem('jazzLabGuidedBluesSub');
+        if (savedBlues) guidedBluesSubDone = JSON.parse(savedBlues) || {};
         const savedSub = localStorage.getItem('jazzLabGuidedBebopSub');
         if (savedSub) guidedBebopSubDone = JSON.parse(savedSub) || {};
     } catch (_) {
         guidedCompletedLessons = {};
+        guidedBluesSubDone = {};
         guidedBebopSubDone = {};
     }
 }
@@ -364,6 +376,7 @@ function loadGuidedProgress() {
 function saveGuidedProgress() {
     try {
         localStorage.setItem('jazzLabGuided24', JSON.stringify(guidedCompletedLessons));
+        localStorage.setItem('jazzLabGuidedBluesSub', JSON.stringify(guidedBluesSubDone));
         localStorage.setItem('jazzLabGuidedBebopSub', JSON.stringify(guidedBebopSubDone));
     } catch (_) {
         // Ignore storage errors
@@ -386,7 +399,12 @@ function resetGuidedLesson(skipConfirm = false) {
     guidedTuneChordIdx = 0;
     guidedScaleSubIdx = 0;
     guidedComboSubIdx = 0;
+    guidedBluesSubIdx = 0;
+    guidedBluesTargetPos = 0;
+    guidedBluesBeatPos = 0;
+    guidedBluesRepCount = 0;
     guidedBebopSubIdx = 0;
+    getGuidedLessonBluesIds(guidedLessonIndex).forEach(id => { delete guidedBluesSubDone[id]; });
     getGuidedLessonBebopSubItems(guidedLessonIndex).forEach(id => { delete guidedBebopSubDone[id]; });
     saveGuidedProgress();
     guidedApproachTargetPos = 0;
@@ -440,7 +458,12 @@ function resetGuidedLevel(skipConfirm = false) {
     guidedTuneChordIdx = 0;
     guidedScaleSubIdx = 0;
     guidedComboSubIdx = 0;
+    guidedBluesSubIdx = 0;
+    guidedBluesTargetPos = 0;
+    guidedBluesBeatPos = 0;
+    guidedBluesRepCount = 0;
     guidedBebopSubIdx = 0;
+    getGuidedLessonBluesIds(guidedLessonIndex).forEach(id => { delete guidedBluesSubDone[id]; });
     getGuidedLessonBebopSubItems(guidedLessonIndex).forEach(id => { delete guidedBebopSubDone[id]; });
     saveGuidedProgress();
     guidedApproachTargetPos = 0;
@@ -468,6 +491,8 @@ function resetAllStudyProgress(skipConfirm = false) {
     stopGuidedTimer();
 
     guidedCompletedLessons = {};
+    guidedBluesSubDone = {};
+    guidedBluesSubIdx = 0;
     guidedBebopSubDone = {};
     guidedBebopSubIdx = 0;
     saveGuidedProgress();
@@ -497,6 +522,8 @@ function resetAllStudyProgress(skipConfirm = false) {
     }
     try {
         localStorage.removeItem('jazzLabGuided24');
+        localStorage.removeItem('jazzLabGuidedBluesSub');
+        localStorage.removeItem('jazzLabGuidedBebopSub');
         localStorage.removeItem('jazzLabBebopDone');
         localStorage.removeItem('jazzLabGamification');
         localStorage.removeItem('jazzLabRepProgress');
@@ -507,7 +534,12 @@ function resetAllStudyProgress(skipConfirm = false) {
     guidedTuneChordIdx = 0;
     guidedScaleSubIdx = 0;
     guidedComboSubIdx = 0;
+    guidedBluesSubIdx = 0;
+    guidedBluesTargetPos = 0;
+    guidedBluesBeatPos = 0;
+    guidedBluesRepCount = 0;
     guidedBebopSubIdx = 0;
+    getGuidedLessonBluesIds(guidedLessonIndex).forEach(id => { delete guidedBluesSubDone[id]; });
     getGuidedLessonBebopSubItems(guidedLessonIndex).forEach(id => { delete guidedBebopSubDone[id]; });
     saveGuidedProgress();
     guidedApproachTargetPos = 0;
@@ -539,6 +571,9 @@ function computeGuidedCoverageStats() {
         approachesDone.add(lesson.approachId);
         getGuidedLessonBluesIds(idx).forEach(bid => bluesDone.add(bid));
         tunesDone.add(lesson.tuneId);
+    });
+    Object.keys(guidedBluesSubDone || {}).forEach(bid => {
+        if (guidedBluesSubDone[bid]) bluesDone.add(bid);
     });
 
     const bebopDone = (typeof bebopCompleted !== 'undefined' && bebopCompleted)
@@ -642,7 +677,7 @@ function exitGuidedPractice() {
     const bar = document.getElementById('guided-session-bar');
     if (bar) bar.classList.add('hidden');
     const activeTabId = document.querySelector('nav .tab.active')?.id;
-    const map = { 'tab-scales': 'scales', 'tab-chord-tones': 'chord-tones', 'tab-lab': 'lab', 'tab-repertoire': 'repertoire', 'tab-ear-trainer': 'ear-trainer' };
+    const map = { 'tab-scales': 'scales', 'tab-chord-tones': 'chord-tones', 'tab-lab': 'lab', 'tab-blues': 'blues', 'tab-bebop': 'bebop', 'tab-repertoire': 'repertoire', 'tab-ear-trainer': 'ear-trainer' };
     switchTab(map[activeTabId] || 'scales');
     if (typeof renderFreeModePlaybackBar === 'function') renderFreeModePlaybackBar();
 }
@@ -650,6 +685,8 @@ function exitGuidedPractice() {
 function stopAllGuidedPlayback() {
     guidedApproachCycleAbort = true;
     guidedApproachCycleRunning = false;
+    guidedBluesCycleAbort = true;
+    guidedBluesCycleRunning = false;
     if (typeof stopBebopPlaybackNow === 'function') {
         stopBebopPlaybackNow();
     }
@@ -781,6 +818,140 @@ async function toggleGuidedApproachFullCycle() {
     }
 }
 
+/**
+ * Advances Step D (Resoluciones Blues) automatically every bar:
+ * Practices each unlocked (bluesResolution × degree × beat) combination 4 full times (1/4 -> 4/4)
+ * before advancing to the next beat (1->2->3->4), next target degree, next Blues resolution of the lesson, and next chord of the tune!
+ */
+function advanceGuidedBluesBarStep(triggerAudio = true, barAudioTime = null) {
+    if (!guidedActive || guidedMicroStep !== 3) return null;
+    if (typeof window !== 'undefined' && typeof barAudioTime === 'number') {
+        window._activeBackingBarAudioTime = barAudioTime;
+    }
+    const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
+    const tune = REPERTOIRE_TUNES.find(t => t.id === lesson.tuneId) || REPERTOIRE_TUNES[0];
+    const tuneChords = getUniqueChordsFromTune(tune);
+    const lessonBlues = getGuidedLessonBluesIds(guidedLessonIndex);
+    const prog = getLessonApproachProgression(guidedLessonIndex);
+    const repsTarget = prog.repsPerCombo || 4;
+
+    guidedBluesRepCount++;
+    if (guidedBluesRepCount > repsTarget) {
+        guidedBluesRepCount = 1;
+        guidedBluesBeatPos++;
+        if (guidedBluesBeatPos >= prog.beats.length) {
+            guidedBluesBeatPos = 0;
+            guidedBluesTargetPos++;
+            if (guidedBluesTargetPos >= prog.targetIndices.length) {
+                guidedBluesTargetPos = 0;
+                if (lessonBlues.length > 1) {
+                    const prevId = lessonBlues[guidedBluesSubIdx];
+                    if (prevId) { guidedBluesSubDone[prevId] = true; saveGuidedProgress(); }
+                    guidedBluesSubIdx++;
+                    if (guidedBluesSubIdx >= lessonBlues.length) {
+                        guidedBluesSubIdx = 0;
+                        if (tuneChords.length > 1) {
+                            guidedTuneChordIdx = (guidedTuneChordIdx + 1) % tuneChords.length;
+                        }
+                    }
+                } else if (tuneChords.length > 1) {
+                    guidedTuneChordIdx = (guidedTuneChordIdx + 1) % tuneChords.length;
+                }
+            }
+        }
+    }
+
+    const activeBeat = prog.beats[guidedBluesBeatPos] || 1;
+    const activeTargetIdx = prog.targetIndices[guidedBluesTargetPos] || 0;
+    const activeBluesId = lessonBlues[guidedBluesSubIdx] || lessonBlues[0];
+    const activeChord = tuneChords[guidedTuneChordIdx] || { root: lesson.root, chordType: lesson.chordType, scaleType: lesson.scales[0] };
+
+    guidedBluesBeatIdx = activeBeat - 1;
+    guidedBluesTargetIdx = activeTargetIdx;
+    selectedTargetBeat = activeBeat;
+    if (typeof selectedBluesResId !== 'undefined' && activeBluesId) {
+        selectedBluesResId = activeBluesId;
+    }
+    if (typeof bluesTargetIndex !== 'undefined') {
+        bluesTargetIndex = activeTargetIdx;
+    }
+
+    setSharedSingleChordHarmony(activeChord.root, activeChord.chordType, activeChord.scaleType || lesson.scales[0]);
+    if (typeof renderBluesResolutionsView === 'function') renderBluesResolutionsView();
+
+    const playBtn = document.getElementById('play-blues-res-btn');
+    if (playBtn && triggerAudio && (typeof backingLayers === 'undefined' || backingLayers.melody)) {
+        playBtn.click();
+    }
+
+    const repBadge = document.getElementById('guided-blues-rep-badge');
+    if (repBadge) {
+        const degLbl = prog.targetDegrees[guidedBluesTargetPos] || 1;
+        const bDef = typeof getBluesResolutionById === 'function' ? getBluesResolutionById(activeBluesId) : null;
+        const bShort = bDef ? bDef.shortLabel : activeBluesId;
+        repBadge.textContent = `Rep. ${guidedBluesRepCount}/${repsTarget} · ${bShort} · T${degLbl} · Tiempo ${activeBeat}`;
+    }
+    document.querySelectorAll('[data-guided-blues-sub]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.guidedBluesSub, 10) === guidedBluesSubIdx);
+    });
+    document.querySelectorAll('[data-guided-blues-target]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.guidedBluesTarget, 10) === activeTargetIdx);
+    });
+    document.querySelectorAll('[data-guided-blues-beat]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.guidedBluesBeat, 10) === (activeBeat - 1));
+    });
+    document.querySelectorAll('[data-guided-tune-chord]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.guidedTuneChord, 10) === guidedTuneChordIdx);
+    });
+
+    return { rep: guidedBluesRepCount, beat: activeBeat, targetIdx: activeTargetIdx, bluesId: activeBluesId, chordIdx: guidedTuneChordIdx };
+}
+
+/**
+ * Automatically practices ALL unlocked (bluesResolution × degree × beat) combinations for Step D,
+ * 4 repetitions each, before advancing to the next!
+ */
+async function toggleGuidedBluesFullCycle() {
+    if (guidedBluesCycleRunning) {
+        guidedBluesCycleAbort = true;
+        guidedBluesCycleRunning = false;
+        const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
+        const tune = REPERTOIRE_TUNES.find(t => t.id === lesson.tuneId) || REPERTOIRE_TUNES[0];
+        renderGuidedSessionBar(lesson, tune, guidedCustomBpm || tune.tempo || 120);
+        return;
+    }
+    if (!isAudioReady && typeof initializeAudio === 'function') await initializeAudio();
+    guidedBluesCycleRunning = true;
+    guidedBluesCycleAbort = false;
+    guidedBluesTargetPos = 0;
+    guidedBluesBeatPos = 0;
+    guidedBluesRepCount = 0;
+
+    const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
+    const tune = REPERTOIRE_TUNES.find(t => t.id === lesson.tuneId) || REPERTOIRE_TUNES[0];
+    const lessonBlues = getGuidedLessonBluesIds(guidedLessonIndex);
+    const prog = getLessonApproachProgression(guidedLessonIndex);
+    const bpm = guidedCustomBpm || tune.tempo || 120;
+    const barMs = Math.round((60 / bpm) * 4 * 1000);
+    const totalBars = lessonBlues.length * prog.targetIndices.length * prog.beats.length * (prog.repsPerCombo || 4);
+
+    renderGuidedSessionBar(lesson, tune, bpm);
+
+    try {
+        for (let step = 0; step < totalBars; step++) {
+            if (guidedBluesCycleAbort || !guidedActive || guidedMicroStep !== 3) return;
+            advanceGuidedBluesBarStep(true);
+            await new Promise(r => setTimeout(r, Math.max(1200, barMs)));
+        }
+    } finally {
+        guidedBluesCycleRunning = false;
+        guidedBluesCycleAbort = false;
+        if (guidedActive && guidedMicroStep === 3) {
+            renderGuidedSessionBar(lesson, tune, bpm);
+        }
+    }
+}
+
 let mobileScoreFullscreen = false;
 
 function setMobileScoreFullscreen(enabled) {
@@ -893,9 +1064,16 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
     if (prevLessonIdx !== guidedLessonIndex) {
         guidedTuneChordIdx = 0;
         guidedCustomBpm = null;
+        guidedScaleSubIdx = 0;
+        guidedComboSubIdx = 0;
         guidedApproachTargetPos = 0;
         guidedApproachBeatPos = 0;
         guidedApproachRepCount = 0;
+        guidedBluesSubIdx = 0;
+        guidedBluesTargetPos = 0;
+        guidedBluesBeatPos = 0;
+        guidedBluesRepCount = 0;
+        guidedBebopSubIdx = 0;
     }
 
     const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
@@ -964,14 +1142,28 @@ function applyGuidedLesson(lessonIdx, microStepIdx = 0) {
             tBtns[guidedApproachTargetIdx].classList.add('active-target');
         }
     } else if (guidedMicroStep === 3) {
-        // D: Resoluciones Blues (16 fórmulas, tiempos 1–4, sobre el acorde activo del tema!)
+        // D: Resoluciones Blues (11 fórmulas: 7 Mayores + 4 Menores, grados progresivos y tiempos 1–4 sobre cada acorde del tema!)
+        const bluesProg = getLessonApproachProgression(guidedLessonIndex);
+        const lessonBlues = getGuidedLessonBluesIds(guidedLessonIndex);
+        if (guidedBluesSubIdx >= lessonBlues.length) guidedBluesSubIdx = 0;
+        if (guidedBluesTargetPos >= bluesProg.targetIndices.length) guidedBluesTargetPos = 0;
+        if (guidedBluesBeatPos >= bluesProg.beats.length) guidedBluesBeatPos = 0;
+
+        guidedBluesTargetIdx = bluesProg.targetIndices[guidedBluesTargetPos] || 0;
+        const curBluesBeat = bluesProg.beats[guidedBluesBeatPos] || 1;
+        guidedBluesBeatIdx = curBluesBeat - 1;
+        guidedBluesRepCount = 0;
+
         setSharedSingleChordHarmony(activeTuneChord.root, activeTuneChord.chordType, activeLessonScale);
         includeTensions = tCfg.allowTensions;
-        const lessonBlues = getGuidedLessonBluesIds(guidedLessonIndex);
-        if (typeof selectedBluesResId !== 'undefined' && lessonBlues.length) {
-            if (!lessonBlues.includes(selectedBluesResId)) selectedBluesResId = lessonBlues[0];
+        if (typeof selectedBluesResId !== 'undefined' && lessonBlues[guidedBluesSubIdx]) {
+            selectedBluesResId = lessonBlues[guidedBluesSubIdx];
         }
-        selectedTargetBeat = lesson.beat || 1;
+        if (typeof bluesTargetIndex !== 'undefined') {
+            bluesTargetIndex = guidedBluesTargetIdx;
+        }
+        showNotation = true;
+        selectedTargetBeat = curBluesBeat;
         isOffBeatTarget = lesson.offBeat;
         autoRotate3Over4 = lesson.rot34;
         switchTab('blues');
@@ -1051,7 +1243,43 @@ function advanceGuidedMicroStep() {
     const lesson = GUIDED_CURRICULUM[guidedLessonIndex];
     if (typeof awardXP === 'function') awardXP(25, 'microstep');
 
-    // In Step E (Bebop), step cleanly through EVERY Bebop sub-item of this lesson before moving to Step F!
+    // Step A (Escalas): step through EVERY scale in this lesson before moving to Step B
+    if (guidedMicroStep === 0 && lesson.scales.length > 1 && guidedScaleSubIdx < lesson.scales.length - 1) {
+        guidedScaleSubIdx++;
+        applyGuidedLesson(guidedLessonIndex, 0);
+        return;
+    }
+
+    // Step B (Combinaciones): step through EVERY inverse combo pair before moving to Step C
+    if (guidedMicroStep === 1 && lesson.combos.length > 1 && guidedComboSubIdx < lesson.combos.length - 1) {
+        guidedComboSubIdx++;
+        applyGuidedLesson(guidedLessonIndex, 1);
+        return;
+    }
+
+    // Step D (Resoluciones Blues): step through EVERY Blues Resolution of this lesson before moving to Step E
+    if (guidedMicroStep === 3) {
+        const lessonBlues = getGuidedLessonBluesIds(guidedLessonIndex);
+        const curBluesId = lessonBlues[guidedBluesSubIdx];
+        if (curBluesId) {
+            guidedBluesSubDone[curBluesId] = true;
+            saveGuidedProgress();
+        }
+        if (guidedBluesSubIdx < lessonBlues.length - 1) {
+            guidedBluesSubIdx++;
+            guidedBluesBeatPos = 0;
+            guidedBluesTargetPos = 0;
+            guidedBluesRepCount = 0;
+            applyGuidedLesson(guidedLessonIndex, 3);
+            return;
+        }
+        guidedBluesSubIdx = 0;
+        guidedBebopSubIdx = 0;
+        applyGuidedLesson(guidedLessonIndex, 4);
+        return;
+    }
+
+    // Step E (Bebop): step cleanly through EVERY Bebop sub-item of this lesson before moving to Step F!
     if (guidedMicroStep === 4) {
         const subIds = getGuidedLessonBebopSubItems(guidedLessonIndex);
         const curSubId = subIds[guidedBebopSubIdx];
@@ -1139,7 +1367,7 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
 
     const playBtnLabel = isBackingOn
         ? '⏹️ Detener'
-        : (guidedMicroStep === 5 ? '▶️ Play Tema' : (guidedMicroStep === 4 ? '▶️ Escuchar Reto' : '▶️ Play Práctica'));
+        : (guidedMicroStep === 6 ? '▶️ Play Tema' : (guidedMicroStep === 5 ? '▶️ Escuchar Reto' : '▶️ Play Práctica'));
 
     const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
     const hideExtraDetails = isMobileScreen && !guidedMobileExpanded;
@@ -1220,8 +1448,8 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
                 </div>
             </div>
 
-            <!-- Fila 3: 6 Micro-pasos coherentes (incluyendo D · Bebop Barry Harris!) -->
-            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            <!-- Fila 3: 7 Micro-pasos coherentes (A · Escala hasta G · Tema Completo) -->
+            <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
                 ${GUIDED_MICRO_STEPS.map((ms, idx) => `
                     <button type="button" class="beat-btn text-xs py-1 ${idx === guidedMicroStep ? 'active' : ''}" data-micro-step="${idx}">
                         ${ms.icon} ${ms.label}
@@ -1290,6 +1518,45 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
             `;
             })() : ''}
 
+            ${guidedMicroStep === 3 ? (() => {
+                const bluesProg = getLessonApproachProgression(guidedLessonIndex);
+                const lessonBlues = getGuidedLessonBluesIds(guidedLessonIndex);
+                const activeBId = lessonBlues[guidedBluesSubIdx] || lessonBlues[0];
+                const activeBDef = typeof getBluesResolutionById === 'function' ? getBluesResolutionById(activeBId) : null;
+                const curDeg = bluesProg.targetDegrees[guidedBluesTargetPos] || bluesProg.targetDegrees[0];
+                const curBt = bluesProg.beats[guidedBluesBeatPos] || bluesProg.beats[0];
+                return `
+                <div class="flex flex-wrap items-center gap-1.5 text-xs pt-1 border-t theme-border">
+                    <span class="font-semibold theme-muted">🎷 Resoluciones (${guidedBluesSubIdx + 1}/${lessonBlues.length}):</span>
+                    ${lessonBlues.map((bid, idx) => {
+                        const def = typeof getBluesResolutionById === 'function' ? getBluesResolutionById(bid) : null;
+                        const lbl = def ? `${def.shortLabel} (${def.formula})` : bid;
+                        const isDone = !!guidedBluesSubDone[bid];
+                        return `<button type="button" class="pill-toggle-btn ${idx === guidedBluesSubIdx ? 'active' : ''}" data-guided-blues-sub="${idx}">${isDone ? '✅ ' : ''}${lbl}</button>`;
+                    }).join('')}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
+                    <span class="font-semibold theme-muted">🎯 Grados:</span>
+                    ${bluesProg.targetDegrees.map((deg, pos) => `
+                        <button type="button" class="pill-toggle-btn ${bluesProg.targetIndices[pos] === guidedBluesTargetIdx ? 'active' : ''}" data-guided-blues-target="${bluesProg.targetIndices[pos]}" data-guided-blues-tpos="${pos}">T${deg}</button>
+                    `).join('')}
+                    <span class="font-semibold theme-muted ml-1">Tiempos:</span>
+                    ${bluesProg.beats.map((bt, pos) => `
+                        <button type="button" class="beat-btn px-2 ${(bt - 1) === guidedBluesBeatIdx ? 'active' : ''}" data-guided-blues-beat="${bt - 1}" data-guided-blues-bpos="${pos}">${bt}</button>
+                    `).join('')}
+                    <span id="guided-blues-rep-badge" class="px-2 py-0.5 rounded-full font-extrabold bg-amber-500/20 theme-heading">
+                        Rep. ${Math.max(1, guidedBluesRepCount)}/${bluesProg.repsPerCombo} · ${activeBDef ? activeBDef.shortLabel : activeBId} · T${curDeg} · Tiempo ${curBt}
+                    </span>
+                    <button type="button" id="guided-blues-cycle-btn" class="pill-toggle-btn ml-1 ${guidedBluesCycleRunning ? 'active' : ''}">
+                        ${guidedBluesCycleRunning ? '⏹️ Detener Ciclo' : '🔄 Auto-Ciclo (4 reps c/u)'}
+                    </button>
+                </div>
+                <div class="text-[11px] font-semibold theme-muted">
+                    ${bluesProg.label} · Al dar <strong>Play Práctica</strong> o <strong>Auto-Ciclo</strong>, repite <strong>4 veces</strong> cada tiempo (1–4) y grado antes de avanzar automáticamente.
+                </div>
+            `;
+            })() : ''}
+
             ${guidedMicroStep === 4 ? (() => {
                 const subIds = getGuidedLessonBebopSubItems(guidedLessonIndex);
                 const totalDone = Object.keys(guidedBebopSubDone).filter(k => guidedBebopSubDone[k]).length;
@@ -1332,9 +1599,12 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
                                     const isCur = lIdx === guidedLessonIndex;
                                     const isDone = Boolean(guidedCompletedLessons[l.id]);
                                     const tObj = REPERTOIRE_TUNES.find(t => t.id === l.tuneId);
+                                    const bIds = getGuidedLessonBluesIds(lIdx);
+                                    const bShort = bIds.map(id => (typeof getBluesResolutionById === 'function' ? getBluesResolutionById(id)?.shortLabel : id) || id).join(' + ');
+                                    const bhNum = Math.min(12, Math.floor((lIdx * 12) / 24) + 1);
                                     return `
                                         <button type="button" class="w-full text-left text-xs p-1.5 rounded-md flex items-center justify-between gap-2 transition-colors ${isCur ? 'bg-amber-500/20 font-bold theme-heading' : 'hover:bg-slate-400/10 theme-muted'}" data-lesson-jump="${lIdx}">
-                                            <span class="truncate">${isDone ? '✅' : (isCur ? '👉' : '○')} <strong>L${l.num}.</strong> ${l.title} · <em class="text-[10px] opacity-80">Bebop L${Math.min(10, Math.floor((lIdx * 10) / 24) + 1)}</em></span>
+                                            <span class="truncate">${isDone ? '✅' : (isCur ? '👉' : '○')} <strong>L${l.num}.</strong> ${l.title} · <em class="text-[10px] opacity-80">Blues: ${bShort} · Bebop L${bhNum}</em></span>
                                             <span class="text-[10px] opacity-80 whitespace-nowrap">${tObj ? tObj.title : ''}</span>
                                         </button>
                                     `;
@@ -1417,6 +1687,32 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
         });
     });
     bar.querySelector('#guided-appr-cycle-btn')?.addEventListener('click', toggleGuidedApproachFullCycle);
+    bar.querySelectorAll('[data-guided-blues-sub]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            guidedBluesSubIdx = parseInt(btn.dataset.guidedBluesSub, 10) || 0;
+            guidedBluesRepCount = 0;
+            applyGuidedLesson(guidedLessonIndex, 3);
+        });
+    });
+    bar.querySelectorAll('[data-guided-blues-target]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            guidedBluesTargetIdx = parseInt(btn.dataset.guidedBluesTarget, 10) || 0;
+            guidedBluesTargetPos = parseInt(btn.dataset.guidedBluesTpos, 10) || 0;
+            guidedBluesRepCount = 0;
+            applyGuidedLesson(guidedLessonIndex, 3);
+            document.getElementById('play-blues-res-btn')?.click();
+        });
+    });
+    bar.querySelectorAll('[data-guided-blues-beat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            guidedBluesBeatIdx = parseInt(btn.dataset.guidedBluesBeat, 10) || 0;
+            guidedBluesBeatPos = parseInt(btn.dataset.guidedBluesBpos, 10) || 0;
+            guidedBluesRepCount = 0;
+            applyGuidedLesson(guidedLessonIndex, 3);
+            document.getElementById('play-blues-res-btn')?.click();
+        });
+    });
+    bar.querySelector('#guided-blues-cycle-btn')?.addEventListener('click', toggleGuidedBluesFullCycle);
     bar.querySelectorAll('[data-guided-combo-sub]').forEach(btn => {
         btn.addEventListener('click', () => {
             guidedComboSubIdx = parseInt(btn.dataset.guidedComboSub, 10) || 0;
@@ -1440,7 +1736,16 @@ function renderGuidedSessionBar(lesson, tune, targetBpm) {
         if (typeof openAnalyticsModal === 'function') openAnalyticsModal();
     });
     bar.querySelector('#guided-prev-btn')?.addEventListener('click', () => {
-        if (guidedMicroStep === 4 && guidedBebopSubIdx > 0) {
+        if (guidedMicroStep === 0 && guidedScaleSubIdx > 0) {
+            guidedScaleSubIdx--;
+            applyGuidedLesson(guidedLessonIndex, 0);
+        } else if (guidedMicroStep === 1 && guidedComboSubIdx > 0) {
+            guidedComboSubIdx--;
+            applyGuidedLesson(guidedLessonIndex, 1);
+        } else if (guidedMicroStep === 3 && guidedBluesSubIdx > 0) {
+            guidedBluesSubIdx--;
+            applyGuidedLesson(guidedLessonIndex, 3);
+        } else if (guidedMicroStep === 4 && guidedBebopSubIdx > 0) {
             guidedBebopSubIdx--;
             applyGuidedLesson(guidedLessonIndex, 4);
         } else if (guidedMicroStep > 0) {
@@ -1513,8 +1818,17 @@ function setupGuidedModeControls() {
     });
     document.getElementById('mobile-dock-prev')?.addEventListener('click', () => {
         if (!guidedActive) return;
-        if (guidedMicroStep > 0) applyGuidedLesson(guidedLessonIndex, guidedMicroStep - 1);
-        else if (guidedLessonIndex > 0) applyGuidedLesson(guidedLessonIndex - 1, 5);
+        if (guidedMicroStep === 3 && guidedBluesSubIdx > 0) {
+            guidedBluesSubIdx--;
+            applyGuidedLesson(guidedLessonIndex, 3);
+        } else if (guidedMicroStep === 4 && guidedBebopSubIdx > 0) {
+            guidedBebopSubIdx--;
+            applyGuidedLesson(guidedLessonIndex, 4);
+        } else if (guidedMicroStep > 0) {
+            applyGuidedLesson(guidedLessonIndex, guidedMicroStep - 1);
+        } else if (guidedLessonIndex > 0) {
+            applyGuidedLesson(guidedLessonIndex - 1, 6);
+        }
     });
     document.getElementById('mobile-dock-next')?.addEventListener('click', () => {
         if (guidedActive) advanceGuidedMicroStep();
